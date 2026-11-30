@@ -76,3 +76,16 @@ it('applies index default search params, overridable per call', function () {
 
     expect($params['typo_tokens_threshold'])->toBe(100)->and($params['num_typos'])->toBe(1);
 });
+
+it('accepts searchParams as a callable of the query', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string']]],
+        'searchParams' => fn (string $query) => ['sort_by' => $query === 'a' ? 'x:desc' : 'y:desc'],
+    ]);
+
+    expect(SearchParams::build($def, 'a', [])['sort_by'])->toBe('x:desc')
+        ->and(SearchParams::build($def, 'b', [])['sort_by'])->toBe('y:desc');
+});

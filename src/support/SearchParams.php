@@ -44,6 +44,6 @@ final class SearchParams
             $params['sort_by'] = $options['sort'];
         }
 
-        return array_merge($params, $index->searchParams, $options['params'] ?? []);
+        return array_merge($params, $index->searchParams($query), $options['params'] ?? []);
     }
 }

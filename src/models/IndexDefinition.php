@@ -34,7 +34,7 @@ final class IndexDefinition
         private readonly array $schema,
         public readonly array $queryBy,
         public readonly array|string $sites,
-        public readonly array $searchParams = [],
+        private readonly array|Closure $searchParams = [],
         private readonly ?Closure $dependents = null,
     ) {}
 
@@ -78,7 +78,7 @@ final class IndexDefinition
             $config['schema'],
             $queryBy,
             $config['sites'] ?? '*',
-            $config['searchParams'] ?? [],
+            is_callable($config['searchParams'] ?? null) ? Closure::fromCallable($config['searchParams']) : ($config['searchParams'] ?? []),
             isset($config['dependents']) ? Closure::fromCallable($config['dependents']) : null,
         );
     }
@@ -133,6 +133,16 @@ final class IndexDefinition
         }
 
         return array_values(array_filter(iterator_to_array(($this->dependents)($element) ?? [], false)));
+    }
+
+    /**
+     * Default Typesense params for a query. Config may give an array or a callable taking the query.
+     *
+     * @return array<string, mixed>
+     */
+    public function searchParams(string $query): array
+    {
+        return $this->searchParams instanceof Closure ? ($this->searchParams)($query) : $this->searchParams;
     }
 
     public function includesSite(int $siteId): bool
