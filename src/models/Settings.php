@@ -1,0 +1,64 @@
+<?php
+
+namespace reusser\typesense\models;
+
+use craft\base\Model;
+use craft\helpers\App;
+
+/**
+ * Configured through config/typesense.php. Index definitions hold closures, so there is no CP settings form.
+ */
+class Settings extends Model
+{
+    public string $host = '$TYPESENSE_HOST';
+
+    public string $port = '$TYPESENSE_PORT';
+
+    public string $protocol = '$TYPESENSE_PROTOCOL';
+
+    public string $apiKey = '$TYPESENSE_API_KEY';
+
+    public string $indexPrefix = '$TYPESENSE_INDEX_PREFIX';
+
+    public int $timeout = 5;
+
+    public int $batchSize = 500;
+
+    /** Sync through the queue (true) or inline during the request (false). */
+    public bool $queue = true;
+
+    /** Turn off automatic sync on element save/delete, e.g. during big imports. */
+    public bool $sync = true;
+
+    /** @var array<string, array<string, mixed>> handle => index config */
+    public array $indexes = [];
+
+    /**
+     * @return array{host: string, port: string, protocol: string, apiKey: string, timeout: int}
+     */
+    public function connection(): array
+    {
+        return [
+            'host' => (string) App::parseEnv($this->host) ?: 'localhost',
+            'port' => (string) App::parseEnv($this->port) ?: '8108',
+            'protocol' => (string) App::parseEnv($this->protocol) ?: 'http',
+            'apiKey' => (string) App::parseEnv($this->apiKey),
+            'timeout' => $this->timeout,
+        ];
+    }
+
+    public function prefix(): string
+    {
+        $prefix = App::parseEnv($this->indexPrefix);
+
+        return is_string($prefix) && !str_starts_with($prefix, '$') ? $prefix : '';
+    }
+
+    protected function defineRules(): array
+    {
+        return [
+            [['host', 'port', 'protocol', 'apiKey'], 'required'],
+            [['batchSize', 'timeout'], 'integer', 'min' => 1],
+        ];
+    }
+}
