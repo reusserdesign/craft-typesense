@@ -94,3 +94,16 @@ it('flags failed searches', function () {
     expect($result->error)->toBe('down')
         ->and((new SearchResult(response(), 1, 20, loader()))->error)->toBeNull();
 });
+
+it('escapes highlights except bare mark tags', function () {
+    $result = new SearchResult([
+        'found' => 1,
+        'hits' => [['document' => ['elementId' => 1], 'highlight' => ['summary' => [
+            'snippet' => 'a <mark>b</mark> <mark onmouseover="x()">c</mark> <script>alert(1)</script> &amp;',
+        ]]]],
+    ], 1, 20, loader());
+
+    expect((string) $result->safeHighlight(1, 'summary'))
+        ->toBe('a <mark>b</mark> &lt;mark onmouseover=&quot;x()&quot;&gt;c</mark> &lt;script&gt;alert(1)&lt;/script&gt; &amp;amp;')
+        ->and($result->safeHighlight(2, 'summary'))->toBeNull();
+});

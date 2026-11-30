@@ -100,8 +100,9 @@ Status changes that happen without a save (future post dates, expiry dates) aren
 }) %}
 
 {% for entry in results.elements %}
-    <h3>{{ results.highlight(entry.id, 'title')|default(entry.title)|striptags('<mark>')|raw }}</h3>
+    <h3>{{ results.safeHighlight(entry.id, 'title') ?? entry.title }}</h3>
 {% endfor %}
+{# Never output highlight() with |raw: indexed text can contain "<" and Typesense doesn't escape it. #}
 
 {{ results.total }} · page {{ results.page }} of {{ results.totalPages }}
 {% for year, count in results.facet('year') %}…{% endfor %}

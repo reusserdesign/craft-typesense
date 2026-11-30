@@ -3,6 +3,7 @@
 namespace reusser\typesense\models;
 
 use Closure;
+use Twig\Markup;
 
 /**
  * Typesense response wrapped for Twig: hydrated elements in relevance order,
@@ -96,6 +97,23 @@ class SearchResult
     public function highlight(int $elementId, string $field): ?string
     {
         return $this->_highlights[$elementId][$field] ?? null;
+    }
+
+    /**
+     * Highlight safe to output as HTML: everything escaped, then only bare <mark>/</mark> restored.
+     * Indexed text is plain text and may contain "<" from decoded entities, so never output highlight() raw.
+     */
+    public function safeHighlight(int $elementId, string $field): ?Markup
+    {
+        $snippet = $this->highlight($elementId, $field);
+        if ($snippet === null) {
+            return null;
+        }
+
+        $escaped = htmlspecialchars($snippet, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $html = str_replace(['&lt;mark&gt;', '&lt;/mark&gt;'], ['<mark>', '</mark>'], $escaped);
+
+        return new Markup($html, 'UTF-8');
     }
 
     /**
