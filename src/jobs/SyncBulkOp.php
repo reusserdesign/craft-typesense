@@ -25,6 +25,7 @@ class SyncBulkOp extends BaseJob
             foreach ($ids as $i => $id) {
                 $this->setProgress($queue, $total ? $i / $total : 1);
                 $plugin->sync->syncElement($type, (int) $id);
+                $plugin->sync->syncDependents($type, (int) $id);
                 $done++;
             }
         }

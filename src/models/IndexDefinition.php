@@ -35,6 +35,7 @@ final class IndexDefinition
         public readonly array $queryBy,
         public readonly array|string $sites,
         public readonly array $searchParams = [],
+        private readonly ?Closure $dependents = null,
     ) {}
 
     /**
@@ -56,6 +57,10 @@ final class IndexDefinition
             throw new InvalidArgumentException("Typesense index \"$handle\" criteria and transformer must be callables.");
         }
 
+        if (isset($config['dependents']) && !is_callable($config['dependents'])) {
+            throw new InvalidArgumentException("Typesense index \"$handle\" dependents must be a callable.");
+        }
+
         if (!isset($config['schema']['fields']) || !is_array($config['schema']['fields'])) {
             throw new InvalidArgumentException("Typesense index \"$handle\" schema needs a \"fields\" array.");
         }
@@ -74,6 +79,7 @@ final class IndexDefinition
             $queryBy,
             $config['sites'] ?? '*',
             $config['searchParams'] ?? [],
+            isset($config['dependents']) ? Closure::fromCallable($config['dependents']) : null,
         );
     }
 
@@ -112,6 +118,21 @@ final class IndexDefinition
         }
 
         return ['name' => $collectionName] + $schema;
+    }
+
+    /**
+     * Other elements whose documents embed this one (e.g. a parent that indexes its children's text)
+     * and must be re-synced when it changes.
+     *
+     * @return object[]
+     */
+    public function dependents(object $element): array
+    {
+        if ($this->dependents === null) {
+            return [];
+        }
+
+        return array_values(array_filter(iterator_to_array(($this->dependents)($element) ?? [], false)));
     }
 
     public function includesSite(int $siteId): bool

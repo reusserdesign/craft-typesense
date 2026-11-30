@@ -43,6 +43,10 @@ class Sync extends Component
         }
 
         $this->_dispatch(new SyncElement(['elementType' => $element::class, 'elementId' => $id]), $settings->queue);
+
+        foreach ($this->_dependentsOf($element) as $dependent) {
+            $this->_dispatch(new SyncElement(['elementType' => $dependent::class, 'elementId' => (int) $dependent->id]), $settings->queue);
+        }
     }
 
     public function onBulkOpFinished(string $key): void
@@ -73,6 +77,18 @@ class Sync extends Component
         }
     }
 
+    public function syncDependents(string $elementType, int $elementId): void
+    {
+        $element = $elementType::find()->id($elementId)->siteId('*')->status(null)->one();
+        if ($element === null) {
+            return;
+        }
+
+        foreach ($this->_dependentsOf($element) as $dependent) {
+            $this->syncElement($dependent::class, (int) $dependent->id);
+        }
+    }
+
     public function queueRebuild(?string $handle = null): void
     {
         $handles = $handle ? [$handle] : array_keys(Plugin::getInstance()->indexes->all());
@@ -99,6 +115,23 @@ class Sync extends Component
                 yield $document;
             }
         }
+    }
+
+    /**
+     * @return ElementInterface[]
+     */
+    private function _dependentsOf(ElementInterface $element): array
+    {
+        $found = [];
+        foreach (Plugin::getInstance()->indexes->forElement($element) as $def) {
+            foreach ($def->dependents($element) as $dependent) {
+                if ($dependent instanceof ElementInterface && $dependent->id) {
+                    $found[$dependent::class . ':' . $dependent->id] = $dependent;
+                }
+            }
+        }
+
+        return array_values($found);
     }
 
     private function _shouldIgnore(ElementInterface $element): bool

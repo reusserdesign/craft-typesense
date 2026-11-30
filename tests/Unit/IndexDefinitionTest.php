@@ -73,3 +73,22 @@ it('checks site eligibility', function () {
         ->and($some->includesSite(3))->toBeTrue()
         ->and($some->includesSite(2))->toBeFalse();
 });
+
+it('has no dependents by default', function () {
+    $def = IndexDefinition::fromConfig('content', validConfig());
+
+    expect($def->dependents(new stdClass))->toBe([]);
+});
+
+it('resolves dependents through the config callable', function () {
+    $parent = new stdClass;
+    $def = IndexDefinition::fromConfig('content', validConfig([
+        'dependents' => fn ($element) => [$parent, null],
+    ]));
+
+    expect($def->dependents(new stdClass))->toBe([$parent]);
+});
+
+it('rejects non-callable dependents', function () {
+    IndexDefinition::fromConfig('content', validConfig(['dependents' => 'nope']));
+})->throws(InvalidArgumentException::class);
