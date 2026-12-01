@@ -28,10 +28,6 @@ final class FacetedQuery
                 'filters' => $without,
                 'facets' => [$facet],
             ] + $options), ['per_page' => 1, 'page' => 1, 'include_fields' => 'id']);
-
-            if (FilterBuilder::build($without) === '') {
-                unset($searches[array_key_last($searches)]['filter_by']);
-            }
         }
 
         return $searches;

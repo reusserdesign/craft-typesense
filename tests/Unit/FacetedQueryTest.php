@@ -62,3 +62,13 @@ it('passes errors through', function () {
 
     expect($merged['error'])->toBe('boom');
 });
+
+it('keeps the site scope on count searches when only one facet is filtered', function () {
+    $searches = FacetedQuery::searches(facetDef(), 'easter', [
+        'facets' => ['section'],
+        'filters' => ['section' => 'articles'],
+        'siteId' => 2,
+    ]);
+
+    expect($searches[1]['filter_by'])->toBe('siteId:=2');
+});
