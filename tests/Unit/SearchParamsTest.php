@@ -1,0 +1,91 @@
+<?php
+
+use craft\elements\Entry;
+use reusser\typesense\models\IndexDefinition;
+use reusser\typesense\support\SearchParams;
+
+function searchDef(): IndexDefinition
+{
+    return IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string'], ['name' => 'summary', 'type' => 'string']]],
+        'queryBy' => ['title', 'summary'],
+    ]);
+}
+
+it('builds default params', function () {
+    $params = SearchParams::build(searchDef(), 'hope', []);
+
+    expect($params)->toMatchArray([
+        'q' => 'hope',
+        'query_by' => 'title,summary',
+        'page' => 1,
+        'per_page' => 20,
+        'highlight_full_fields' => 'title,summary',
+    ])->and($params)->not->toHaveKey('filter_by');
+});
+
+it('uses wildcard for blank query', function () {
+    expect(SearchParams::build(searchDef(), '  ', [])['q'])->toBe('*');
+});
+
+it('maps options', function () {
+    $params = SearchParams::build(searchDef(), 'x', [
+        'filters' => ['section' => 'news'],
+        'facets' => ['year', 'categories'],
+        'page' => 3,
+        'perPage' => 12,
+        'sort' => 'postDate:desc',
+        'siteId' => 1,
+    ]);
+
+    expect($params)->toMatchArray([
+        'filter_by' => 'section:=`news` && siteId:=1',
+        'facet_by' => 'year,categories',
+        'max_facet_values' => 100,
+        'page' => 3,
+        'per_page' => 12,
+        'sort_by' => 'postDate:desc',
+    ]);
+});
+
+it('clamps paging', function () {
+    $params = SearchParams::build(searchDef(), 'x', ['page' => -2, 'perPage' => 9999]);
+
+    expect($params['page'])->toBe(1)->and($params['per_page'])->toBe(250);
+});
+
+it('passes raw typesense params through last', function () {
+    $params = SearchParams::build(searchDef(), 'x', ['params' => ['num_typos' => 1, 'query_by' => 'title']]);
+
+    expect($params['num_typos'])->toBe(1)->and($params['query_by'])->toBe('title');
+});
+
+it('applies index default search params, overridable per call', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string']]],
+        'searchParams' => ['typo_tokens_threshold' => 100, 'num_typos' => 2],
+    ]);
+
+    $params = SearchParams::build($def, 'x', ['params' => ['num_typos' => 1]]);
+
+    expect($params['typo_tokens_threshold'])->toBe(100)->and($params['num_typos'])->toBe(1);
+});
+
+it('accepts searchParams as a callable of the query', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string']]],
+        'searchParams' => fn (string $query) => ['sort_by' => $query === 'a' ? 'x:desc' : 'y:desc'],
+    ]);
+
+    expect(SearchParams::build($def, 'a', [])['sort_by'])->toBe('x:desc')
+        ->and(SearchParams::build($def, 'b', [])['sort_by'])->toBe('y:desc');
+});

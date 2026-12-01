@@ -1,0 +1,170 @@
+<?php
+
+namespace reusser\typesense\services;
+
+use Craft;
+use craft\base\Component;
+use craft\base\ElementInterface;
+use craft\helpers\ElementHelper;
+use craft\helpers\Queue;
+use Generator;
+use reusser\typesense\jobs\RebuildIndex;
+use reusser\typesense\jobs\SyncBulkOp;
+use reusser\typesense\jobs\SyncElement;
+use reusser\typesense\models\IndexDefinition;
+use reusser\typesense\Plugin;
+use reusser\typesense\support\DocumentBuilder;
+use Throwable;
+
+/**
+ * Bridges Craft elements and the Indexer.
+ */
+class Sync extends Component
+{
+    /**
+     * Called from element save/delete/restore events.
+     */
+    public function onElementChanged(ElementInterface $element): void
+    {
+        $settings = Plugin::getInstance()->getSettings();
+
+        if (!$settings->sync || $this->_shouldIgnore($element)) {
+            return;
+        }
+
+        // Bulk ops (resave, Feed Me, bulk actions) get one job at the end instead of one per element.
+        if (Craft::$app->getElements()->getBulkOpKeys() !== []) {
+            return;
+        }
+
+        $id = $element->getCanonicalId();
+        if ($id === null) {
+            return;
+        }
+
+        $this->_dispatch(new SyncElement(['elementType' => $element::class, 'elementId' => $id]), $settings->queue);
+
+        foreach ($this->_dependentsOf($element) as $dependent) {
+            $this->_dispatch(new SyncElement(['elementType' => $dependent::class, 'elementId' => (int) $dependent->id]), $settings->queue);
+        }
+    }
+
+    public function onBulkOpFinished(string $key): void
+    {
+        $settings = Plugin::getInstance()->getSettings();
+
+        if ($settings->sync && Plugin::getInstance()->indexes->all() !== []) {
+            $this->_dispatch(new SyncBulkOp(['key' => $key]), $settings->queue);
+        }
+    }
+
+    /**
+     * Re-evaluates one element in every index and site: upsert if it matches the index criteria, delete if not.
+     */
+    public function syncElement(string $elementType, int $elementId): void
+    {
+        $plugin = Plugin::getInstance();
+
+        foreach ($plugin->indexes->forElementType($elementType) as $def) {
+            foreach ($this->_siteIds($def) as $siteId) {
+                $element = $def->query($siteId)->id($elementId)->one();
+                $document = $element
+                    ? DocumentBuilder::build($def->transform($element), $elementId, $siteId)
+                    : null;
+
+                $plugin->indexer->sync($def, DocumentBuilder::id($elementId, $siteId), $document);
+            }
+        }
+    }
+
+    public function syncDependents(string $elementType, int $elementId): void
+    {
+        $element = $elementType::find()->id($elementId)->siteId('*')->status(null)->one();
+        if ($element === null) {
+            return;
+        }
+
+        foreach ($this->_dependentsOf($element) as $dependent) {
+            $this->syncElement($dependent::class, (int) $dependent->id);
+        }
+    }
+
+    public function queueRebuild(?string $handle = null): void
+    {
+        $handles = $handle ? [$handle] : array_keys(Plugin::getInstance()->indexes->all());
+
+        foreach ($handles as $h) {
+            Queue::push(new RebuildIndex(['handle' => $h]));
+        }
+    }
+
+    public function rebuild(IndexDefinition $def): int
+    {
+        return Plugin::getInstance()->indexer->rebuild($def, $this->documents($def));
+    }
+
+    /**
+     * @return Generator<array<string, mixed>>
+     */
+    public function documents(IndexDefinition $def): Generator
+    {
+        foreach ($def->query()->each(100) as $element) {
+            /** @var ElementInterface $element */
+            $document = DocumentBuilder::build($def->transform($element), (int) $element->id, (int) $element->siteId);
+            if ($document !== null) {
+                yield $document;
+            }
+        }
+    }
+
+    /**
+     * @return ElementInterface[]
+     */
+    private function _dependentsOf(ElementInterface $element): array
+    {
+        $found = [];
+        foreach (Plugin::getInstance()->indexes->forElement($element) as $def) {
+            foreach ($def->dependents($element) as $dependent) {
+                if ($dependent instanceof ElementInterface && $dependent->id) {
+                    $found[$dependent::class . ':' . $dependent->id] = $dependent;
+                }
+            }
+        }
+
+        return array_values($found);
+    }
+
+    private function _shouldIgnore(ElementInterface $element): bool
+    {
+        return ElementHelper::isDraftOrRevision($element)
+            || $element->propagating
+            || Plugin::getInstance()->indexes->forElement($element) === [];
+    }
+
+    /**
+     * @return int[]
+     */
+    private function _siteIds(IndexDefinition $def): array
+    {
+        return array_values(array_filter(
+            Craft::$app->getSites()->getAllSiteIds(),
+            fn (int $id) => $def->includesSite($id),
+        ));
+    }
+
+    private function _dispatch(SyncElement|SyncBulkOp $job, bool $queue): void
+    {
+        if ($queue) {
+            Queue::push($job);
+
+            return;
+        }
+
+        try {
+            $job->execute(Craft::$app->getQueue());
+        } catch (Throwable $e) {
+            // Never break a CP save because search is down.
+            Craft::error('Typesense sync failed: ' . $e->getMessage(), 'typesense');
+        }
+    }
+}

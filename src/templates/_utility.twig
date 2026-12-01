@@ -1,0 +1,39 @@
+{% if error %}
+    <div class="readable">
+        <p class="error">Can’t reach Typesense: {{ error }}</p>
+        <p>Check <code>TYPESENSE_*</code> in <code>.env</code>.</p>
+    </div>
+{% elseif rows is empty %}
+    <p>No indexes configured. Add them to <code>config/typesense.php</code>.</p>
+{% else %}
+    <table class="data fullwidth">
+        <thead>
+            <tr>
+                <th>Index</th>
+                <th>Collection</th>
+                <th>Indexed</th>
+                <th>Eligible</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    <th><code>{{ row.handle }}</code></th>
+                    <td><code>{{ row.collection ?? '—' }}</code></td>
+                    <td>{{ row.docs ?? '—' }}</td>
+                    <td>{{ row.eligible }}</td>
+                    <td>
+                        <form method="post">
+                            {{ csrfInput() }}
+                            {{ actionInput('typesense/indexes/rebuild') }}
+                            {{ hiddenInput('handle', row.handle) }}
+                            <button type="submit" class="btn small">Rebuild</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p class="light">“Eligible” counts elements across all sites. Rebuilds run in the queue and swap in with no downtime.</p>
+{% endif %}

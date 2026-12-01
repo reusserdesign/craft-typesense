@@ -1,0 +1,25 @@
+{
+  "name": "reusser/craft-typesense",
+  "description": "Index, sync and search Craft CMS elements with Typesense.",
+  "type": "craft-plugin",
+  "version": "1.0.0",
+  "license": "proprietary",
+  "authors": [{ "name": "Reusser" }],
+  "require": {
+    "php": "^8.2",
+    "craftcms/cms": "^5.0",
+    "typesense/typesense-php": "^5.2 || ^6.0"
+  },
+  "autoload": {
+    "psr-4": { "reusser\\typesense\\": "src/" }
+  },
+  "autoload-dev": {
+    "psr-4": { "reusser\\typesense\\tests\\": "tests/" }
+  },
+  "extra": {
+    "handle": "typesense",
+    "name": "Typesense",
+    "developer": "Reusser",
+    "class": "reusser\\typesense\\Plugin"
+  }
+}

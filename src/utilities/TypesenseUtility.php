@@ -1,0 +1,57 @@
+<?php
+
+namespace reusser\typesense\utilities;
+
+use Craft;
+use craft\base\Utility;
+use reusser\typesense\Plugin;
+use Throwable;
+
+class TypesenseUtility extends Utility
+{
+    public static function displayName(): string
+    {
+        return 'Typesense';
+    }
+
+    public static function id(): string
+    {
+        return 'typesense';
+    }
+
+    public static function icon(): ?string
+    {
+        return 'magnifying-glass';
+    }
+
+    public static function contentHtml(): string
+    {
+        $plugin = Plugin::getInstance();
+        $rows = [];
+        $error = null;
+
+        try {
+            $engine = $plugin->indexer->engine();
+            $counts = array_column($engine->listCollections(), 'num_documents', 'name');
+
+            foreach ($plugin->indexes->all() as $def) {
+                $alias = $plugin->indexer->collectionName($def);
+                $collection = $engine->getAlias($alias);
+                $rows[] = [
+                    'handle' => $def->handle,
+                    'alias' => $alias,
+                    'collection' => $collection,
+                    'docs' => $collection ? ($counts[$collection] ?? 0) : null,
+                    'eligible' => $def->query()->count(),
+                ];
+            }
+        } catch (Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        return Craft::$app->getView()->renderTemplate('typesense/_utility', [
+            'rows' => $rows,
+            'error' => $error,
+        ]);
+    }
+}
