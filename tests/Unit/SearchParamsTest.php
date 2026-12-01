@@ -89,3 +89,24 @@ it('accepts searchParams as a callable of the query', function () {
     expect(SearchParams::build($def, 'a', [])['sort_by'])->toBe('x:desc')
         ->and(SearchParams::build($def, 'b', [])['sort_by'])->toBe('y:desc');
 });
+
+it('applies ranking defaults, lets index params and the sort option override them', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string'], ['name' => 'summary', 'type' => 'string']]],
+        'ranking' => ['recency' => 'postDate'],
+        'searchParams' => ['typo_tokens_threshold' => 5],
+    ]);
+
+    $params = SearchParams::build($def, 'hope', []);
+    expect($params)->toMatchArray([
+        'text_match_type' => 'sum_score',
+        'query_by_weights' => '2,1',
+        'typo_tokens_threshold' => 5,
+        'sort_by' => '_text_match:desc,postDate:desc',
+    ]);
+
+    expect(SearchParams::build($def, 'hope', ['sort' => 'title:asc'])['sort_by'])->toBe('title:asc');
+});

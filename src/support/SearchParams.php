@@ -40,10 +40,13 @@ final class SearchParams
             $params['max_facet_values'] = 100;
         }
 
+        // Later wins: ranking defaults, the index's own params, the sort option, raw params
+        $params = array_merge($params, Ranking::params($index->ranking, $index->queryBy, $query), $index->searchParams($query));
+
         if (!empty($options['sort'])) {
             $params['sort_by'] = $options['sort'];
         }
 
-        return array_merge($params, $index->searchParams($query), $options['params'] ?? []);
+        return array_merge($params, $options['params'] ?? []);
     }
 }

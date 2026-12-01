@@ -92,3 +92,14 @@ it('resolves dependents through the config callable', function () {
 it('rejects non-callable dependents', function () {
     IndexDefinition::fromConfig('content', validConfig(['dependents' => 'nope']));
 })->throws(InvalidArgumentException::class);
+
+it('lists facet fields', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => craft\elements\Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string'], ['name' => 'section', 'type' => 'string', 'facet' => true]]],
+    ]);
+
+    expect($def->facetFields())->toBe(['section', 'siteId']);
+});

@@ -25,6 +25,7 @@ final class IndexDefinition
      * @param  string[]  $queryBy
      * @param  int[]|string  $sites
      * @param  array<string, mixed>  $searchParams
+     * @param  array<string, mixed>|false  $ranking
      */
     private function __construct(
         public readonly string $handle,
@@ -36,6 +37,7 @@ final class IndexDefinition
         public readonly array|string $sites,
         private readonly array|Closure $searchParams = [],
         private readonly ?Closure $dependents = null,
+        public readonly array|false $ranking = [],
     ) {}
 
     /**
@@ -80,6 +82,7 @@ final class IndexDefinition
             $config['sites'] ?? '*',
             is_callable($config['searchParams'] ?? null) ? Closure::fromCallable($config['searchParams']) : ($config['searchParams'] ?? []),
             isset($config['dependents']) ? Closure::fromCallable($config['dependents']) : null,
+            $config['ranking'] ?? [],
         );
     }
 
@@ -143,6 +146,21 @@ final class IndexDefinition
     public function searchParams(string $query): array
     {
         return $this->searchParams instanceof Closure ? ($this->searchParams)($query) : $this->searchParams;
+    }
+
+    /**
+     * Fields that can be filtered and counted: declared `facet: true`, plus siteId.
+     *
+     * @return string[]
+     */
+    public function facetFields(): array
+    {
+        $fields = $this->schema('')['fields'];
+
+        return array_values(array_map(
+            fn (array $f) => $f['name'],
+            array_filter($fields, fn (array $f) => !empty($f['facet'])),
+        ));
     }
 
     public function includesSite(int $siteId): bool
