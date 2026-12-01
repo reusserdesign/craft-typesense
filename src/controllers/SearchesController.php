@@ -5,6 +5,7 @@ namespace reusser\typesense\controllers;
 use Craft;
 use craft\web\Controller;
 use reusser\typesense\Plugin;
+use reusser\typesense\support\QueryLog;
 use yii\web\Response;
 
 /**
@@ -21,14 +22,15 @@ class SearchesController extends Controller
     {
         $this->requirePostRequest();
         $plugin = Plugin::getInstance();
-        $handle = (string) $this->request->getBodyParam('index');
+        // Only what the server signed when it rendered the results; the client can't pick the query or count
+        $search = QueryLog::verify((string) $this->request->getBodyParam('token'), Craft::$app->getConfig()->getGeneral()->securityKey);
 
-        if ($plugin->getSettings()->analytics && isset($plugin->indexes->all()[$handle])) {
+        if ($search !== null && $plugin->getSettings()->analytics && isset($plugin->indexes->all()[$search['index']])) {
             $plugin->analytics->log(
-                $handle,
+                $search['index'],
                 (int) Craft::$app->getSites()->getCurrentSite()->id,
-                (string) $this->request->getBodyParam('q'),
-                (int) $this->request->getBodyParam('found'),
+                $search['q'],
+                $search['found'],
             );
         }
 

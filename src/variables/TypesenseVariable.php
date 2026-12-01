@@ -2,8 +2,10 @@
 
 namespace reusser\typesense\variables;
 
+use Craft;
 use reusser\typesense\models\SearchResult;
 use reusser\typesense\Plugin;
+use reusser\typesense\support\QueryLog;
 
 /**
  * craft.typesense
@@ -42,5 +44,13 @@ class TypesenseVariable
     public function requestFilters(string $index, array $map): array
     {
         return Plugin::getInstance()->search->requestFilters($index, $map);
+    }
+
+    /**
+     * Signed token for the typesense/track beacon.
+     */
+    public function trackToken(string $index, ?string $query, int $found): string
+    {
+        return QueryLog::sign($index, (string) $query, $found, Craft::$app->getConfig()->getGeneral()->securityKey);
     }
 }

@@ -122,7 +122,7 @@ Include the beacon on the results page, on page 1:
 {% endif %}
 ```
 
-It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Typesense lists the most searched queries and the ones with no results over 30 days, which are the candidates for synonyms, pins or new content. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The endpoint is anonymous, so treat the counts as a guide rather than exact numbers.
+It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Typesense lists the most searched queries and the ones with no results over 30 days, which are the candidates for synonyms, pins or new content. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Someone can still replay a token to inflate a real query's count, so treat counts as a guide.
 
 ## Console
 
