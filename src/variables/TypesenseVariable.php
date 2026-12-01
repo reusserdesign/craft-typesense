@@ -19,4 +19,28 @@ class TypesenseVariable
     {
         return Plugin::getInstance()->search->search($index, $query, $options);
     }
+
+    /**
+     * Search with facet counts that ignore each facet's own filter, for filter pills/checkboxes.
+     *
+     * {% set filters = craft.typesense.requestFilters('content', { section: 'section', lang: 'language' }) %}
+     * {% set results = craft.typesense.facetedSearch('content', keywords, { facets: ['section', 'language'], filters: filters }) %}
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function facetedSearch(string $index, ?string $query, array $options = []): SearchResult
+    {
+        return Plugin::getInstance()->search->facetedSearch($index, $query, $options);
+    }
+
+    /**
+     * Filters from the request's query params. Only the index's facet fields are accepted.
+     *
+     * @param  array<int|string, string>  $map  param => field, or a list of params named like their fields
+     * @return array<string, string|string[]>
+     */
+    public function requestFilters(string $index, array $map): array
+    {
+        return Plugin::getInstance()->search->requestFilters($index, $map);
+    }
 }

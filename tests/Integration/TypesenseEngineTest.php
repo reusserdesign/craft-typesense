@@ -4,6 +4,7 @@ use craft\elements\Entry;
 use reusser\typesense\engines\TypesenseEngine;
 use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\services\Indexer;
+use reusser\typesense\support\FacetedQuery;
 use reusser\typesense\support\SearchParams;
 
 /**
@@ -77,3 +78,19 @@ it('rebuilds, searches, syncs and deletes', function () {
 it('reports rejected documents', function () {
     $this->indexer->rebuild($this->def, [['id' => '9-1', 'elementId' => 9, 'siteId' => 1, 'title' => 'ok', 'year' => 'not-int']]);
 })->throws(RuntimeException::class);
+
+it('counts each facet without its own filter in one multi-search', function () {
+    $this->indexer->rebuild($this->def, [
+        ['id' => '1-1', 'elementId' => 1, 'siteId' => 1, 'title' => 'Easter prayer', 'year' => 2024],
+        ['id' => '2-1', 'elementId' => 2, 'siteId' => 1, 'title' => 'Easter walk', 'year' => 2023],
+        ['id' => '3-1', 'elementId' => 3, 'siteId' => 1, 'title' => 'Easter hymn', 'year' => 2023],
+    ]);
+
+    $options = ['facets' => ['year'], 'filters' => ['year' => 2024]];
+    $collection = $this->indexer->collectionName($this->def);
+    $responses = $this->engine->multiSearch($collection, FacetedQuery::searches($this->def, 'easter', $options));
+    $merged = FacetedQuery::merge($responses, $options);
+
+    expect($merged['found'])->toBe(1)
+        ->and(array_column($merged['facet_counts'][0]['counts'], 'count', 'value'))->toEqual(['2023' => 2, '2024' => 1]);
+});

@@ -10,20 +10,14 @@ Template code from umc1125. Rename the index (`content`), sections and translati
 {% set languageFilter = craft.app.request.getParam('lang') %}
 
 {% if keywords %}
-    {# Typesense ranks the top 250 matches; Craft paginates and renders them #}
-    {% set typesense = craft.typesense.search('content', keywords, {
+    {# Typesense ranks the top 250 matches; Craft paginates and renders them. Each facet's counts ignore its own filter #}
+    {% set typesense = craft.typesense.facetedSearch('content', keywords, {
         perPage : 250,
         facets : ['section', 'language'],
-        filters : { section : sectionFilter, language : languageFilter },
+        filters : craft.typesense.requestFilters('content', { section : 'section', lang : 'language' }),
     }) %}
-
-    {# Each row's counts skip its own filter but keep the other row's, so every option stays visible #}
-    {% set sectionCounts = languageFilter or sectionFilter
-        ? craft.typesense.search('content', keywords, { perPage : 1, facets : ['section'], filters : { language : languageFilter } }).facet('section')
-        : typesense.facet('section') %}
-    {% set languageCounts = languageFilter or sectionFilter
-        ? craft.typesense.search('content', keywords, { perPage : 1, facets : ['language'], filters : { section : sectionFilter } }).facet('language')
-        : typesense.facet('language') %}
+    {% set sectionCounts = typesense.facet('section') %}
+    {% set languageCounts = typesense.facet('language') %}
 
     {% if typesense.error is null %}
         {% set results = craft.entries.id(typesense.ids ?: [0]).fixedOrder().limit(20) %}
@@ -44,6 +38,8 @@ Template code from umc1125. Rename the index (`content`), sections and translati
 `filters` skips null values, so an unset filter adds no condition.
 
 ## Filter pills
+
+The quick version is `{{ include('typesense/filters', { result: typesense, field: 'section', label: 'Type' }) }}`; see the plugin README. Below is umc1125's own markup:
 
 ```twig
 {% if sectionCounts|length > 1 %}

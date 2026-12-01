@@ -1,0 +1,44 @@
+{#
+    One labeled row of filter links for a facet, from craft.typesense.facetedSearch().
+
+    {{ include('typesense/filters', {
+        result : results,   // facetedSearch() result
+        field : 'section',   // facet field
+        param : 'section',   // query param (default: field)
+        label : 'Type',   // visible row label
+        labels : { pages : 'Page' },   // optional value => label; default is the raw value
+        allLabel : 'All types',   // default 'All'
+        anchor : 'search-results',   // optional fragment added to links
+    }) }}
+
+    Copy to templates/typesense/filters.twig to change the markup. Links keep the other query params and reset paging.
+    The row only shows when there are at least two values.
+#}
+{% set param = param ?? field %}
+{% set counts = result.facet(field) %}
+{% set labels = labels ?? {} %}
+{% set current = craft.app.request.getQueryParam(param) %}
+{# Drop this filter, paging and Craft's path param #}
+{% set query = craft.app.request.queryParams|filter((v, k) => k not in [param, craft.app.config.general.pageTrigger|trim('?='), craft.app.config.general.pathParam]) %}
+{% set rowId = 'typesense-filter-' ~ field %}
+{% set hash = anchor is defined and anchor ? '#' ~ anchor : '' %}
+
+{% if counts|length > 1 %}
+    <nav class="typesenseFilters" aria-labelledby="{{ rowId }}">
+        <span class="typesenseFilters__label" id="{{ rowId }}">{{ label ?? field|title }}</span>
+        <ul role="list">
+            <li>
+                <a href="{{ url(craft.app.request.pathInfo, query) ~ hash }}"{% if not current %} aria-current="true"{% endif %}>
+                    {{ allLabel ?? 'All' }} <span class="count">{{ counts|reduce((sum, c) => sum + c, 0)|number_format }}</span>
+                </a>
+            </li>
+            {% for value, count in counts %}
+                <li>
+                    <a href="{{ url(craft.app.request.pathInfo, query|merge({ (param) : value })) ~ hash }}"{% if current == value %} aria-current="true"{% endif %}>
+                        {{ labels[value] ?? value }} <span class="count">{{ count|number_format }}</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </nav>
+{% endif %}

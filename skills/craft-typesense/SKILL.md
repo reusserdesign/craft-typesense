@@ -68,7 +68,7 @@ php craft typesense/index/list    # the document count should be close to the nu
 
 ### Ranking settings that matter
 
-These came from real bad results on umc1125. Keep them unless the site gives a reason not to:
+Since v1.1 the plugin applies the first three by default. Set the `ranking` key on the index for `priority`, `recency` and `preferLanguage`, and don't hand-write `sort_by`. They came from real bad results on umc1125:
 
 | Setting | Why |
 |---|---|
@@ -86,7 +86,7 @@ For a language field: use the editor's value first, then `Language::detectScript
 - **Search page**: fetch up to 250 ranked ids with facets, then `craft.entries.id(ids ?: [0]).fixedOrder()` and paginate as before. Pass `[0]` for an empty list, because an empty `id()` returns everything.
 - **Fallback**: if `typesense.error` isn't null, use the old Craft `.search()` query. Search keeps working while Typesense is down.
 - **Snippets**: use `typesense.safeHighlight(id, field)`, never `highlight()|raw`. It escapes everything and lets through only bare `<mark>` tags. `striptags('<mark>')|raw` is an XSS hole.
-- **Filter pills** (content type, language): each row gets its counts from a search that applies the *other* row's filter but not its own, so every option stays visible. Give each row a visible label. Make the two rows look different, or people can't tell which one they're clicking.
+- **Filter pills** (content type, language): use `craft.typesense.facetedSearch()` with `craft.typesense.requestFilters()`. Each row's counts ignore that row's own filter, so every option stays visible, in one request. Use the `typesense/filters` partial, or the site's own markup. Give each row a visible label, and make the rows look different, or people can't tell which one they're clicking.
 - **Suggestions endpoint**: `craft.typesense.search('content', q, { perPage: 5 })`, keeping its existing HTML.
 - **Listings**: only use Typesense when there are keywords: `.search(ids is null ? keywords : null).id(ids).fixedOrder(ids is not null)`. With no keywords, the plain Craft query is cheaper and keeps its own sort order.
 

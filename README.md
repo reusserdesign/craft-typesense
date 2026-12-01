@@ -65,7 +65,8 @@ return [
                 ['name' => 'postDate', 'type' => 'int64', 'sort' => true],
             ]],
             'queryBy' => ['title', 'content'],       // default: all string fields
-            'searchParams' => ['query_by_weights' => '3,1'], // defaults for every search
+            'ranking' => ['priority' => 'priority', 'recency' => 'postDate'], // see Ranking below
+            'searchParams' => ['highlight_affix_num_tokens' => 12], // raw Typesense params for every search
             'sites' => '*',                          // or [1, 2]
         ],
     ],
@@ -73,6 +74,26 @@ return [
 ```
 
 After changing a schema or transformer, rebuild.
+
+## Ranking
+
+Each index gets sensible ranking by default, with no config:
+
+- `text_match_type: sum_score`, so a term matching in several fields beats one matching in only one
+- field weights from the `queryBy` order (4,2,1…), so a title match beats a body match
+- typo matches always included. The Typesense default only adds them when there are under 100 results, which made a filtered search find more than an unfiltered one.
+
+Optional `ranking` keys:
+
+| Key | Does |
+|---|---|
+| `weights` | explicit weights, e.g. `[10, 3, 1]` |
+| `priority` | a sortable field that breaks ties first, e.g. a section priority |
+| `recency` | a sortable date field that breaks ties next |
+| `preferLanguage` | a language code ranked first when the query is in Latin script (`'en'`) |
+| `languageField` | the field `preferLanguage` checks (default `language`) |
+
+The `sort_by` it builds never has more than 3 fields, the most Typesense allows. Blank queries sort by priority and recency only. Precedence, highest last: ranking, `searchParams`, the `sort` search option, `params`. Set `'ranking' => false` for plain Typesense defaults.
 
 ## Console
 
@@ -117,6 +138,27 @@ To keep `{% paginate %}`, eager loading and existing cards, pass Typesense's ran
 {% set query = craft.entries.id(ts.ids ?: [0]).fixedOrder() %}
 {% if ts.error %}{% set query = craft.entries.section('news').search(keywords) %}{% endif %}
 ```
+
+## Filtering
+
+`facetedSearch()` takes the same options as `search()`. Each facet's counts ignore that facet's own filter but keep the others, so every option stays visible after one is picked. It runs as one multi-search request.
+
+```twig
+{% set filters = craft.typesense.requestFilters('content', { section: 'section', lang: 'language' }) %}
+{% set results = craft.typesense.facetedSearch('content', keywords, {
+    facets: ['section', 'language'],
+    filters: filters,
+}) %}
+
+{{ include('typesense/filters', {
+    result: results, field: 'section', label: 'Type', allLabel: 'All types',
+    labels: { pages: 'Page' }, anchor: 'search-results',
+}) }}
+{{ include('typesense/filters', { result: results, field: 'language', param: 'lang', label: 'Language' }) }}
+```
+
+- `requestFilters(index, map)` reads query params as `param => field`, or takes a list of params named like their fields. It only accepts the index's `facet` fields, and only plain strings or lists of strings.
+- `typesense/filters` renders one labeled row of links. Each link keeps the other query params and resets paging. A row only shows when there are at least two values. To change the markup, copy the partial to `templates/typesense/filters.twig`. Its classes are `typesenseFilters`, `typesenseFilters__label` and `.count`, and the current link has `aria-current="true"`. The plugin ships no CSS.
 
 ## Tests
 

@@ -117,4 +117,13 @@ class TypesenseEngine implements EngineInterface
     {
         return $this->client->collections[$collection]->documents->search($params);
     }
+
+    public function multiSearch(string $collection, array $searches): array
+    {
+        $response = $this->client->multiSearch->perform([
+            'searches' => array_map(fn (array $search) => ['collection' => $collection] + $search, $searches),
+        ]);
+
+        return $response['results'] ?? [];
+    }
 }

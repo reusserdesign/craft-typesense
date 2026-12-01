@@ -109,23 +109,15 @@ return [
             'dependents' => fn ($element) => $element instanceof Entry && $element->getSection()?->handle === 'worshipSections'
                 ? Entry::find()->section('worship')->relatedTo(['targetElement' => $element, 'field' => 'worshipSections'])->status(null)->all()
                 : [],
-            'searchParams' => fn (string $query) => [
-                // Latin-script query on an English site: English first. Korean/Japanese articles often include
-                // English titles ("부활절 설교 Easter Sunday Sermon") and would otherwise rank among English results.
-                // Other scripts (부활절, イースター): plain relevance, so English entries that happen to contain
-                // the term don't bury the native-language ones.
-                // Relevance before recency/priority: bucketing relevance let recency beat clear title matches.
-                // Typesense allows 3 sort fields.
-                'sort_by' => Language::isLatin($query)
-                    ? '_eval(language:=en):desc,_text_match:desc,priority:desc'
-                    : '_text_match:desc,priority:desc,postDate:desc',
-                // Add up scores across fields so a title match beats a body-only match.
-                'text_match_type' => 'sum_score',
-                'query_by_weights' => '4,2,1',
-                // Always include typo matches (they still rank below exact ones). The default only adds them under
-                // 100 results, so the same query found more once a filter narrowed it and filter counts didn't add up.
-                // Also catches content with real-world typos ("prayr").
-                'typo_tokens_threshold' => 100000,
+            // Plugin defaults cover sum_score, title > summary > content weights and always-on typo matches.
+            'ranking' => [
+                'priority' => 'priority',
+                'recency' => 'postDate',
+                // Latin-script query: English first. Korean/Japanese articles often have English titles
+                // ("부활절 설교 Easter Sunday Sermon") and would otherwise rank among English results.
+                'preferLanguage' => 'en',
+            ],
+            'searchParams' => [
                 'highlight_affix_num_tokens' => 12,
             ],
         ],

@@ -89,6 +89,19 @@ class InMemoryEngine implements EngineInterface
         return $this->nextSearchResponse ?? ['found' => 0, 'hits' => [], 'facet_counts' => []];
     }
 
+    /** @var array<int, array<string, mixed>>|null */
+    public ?array $nextMultiSearchResponses = null;
+
+    public function multiSearch(string $collection, array $searches): array
+    {
+        foreach ($searches as $search) {
+            $this->searchCalls[] = ['collection' => $collection] + $search;
+        }
+
+        return $this->nextMultiSearchResponses
+            ?? array_fill(0, count($searches), ['found' => 0, 'hits' => [], 'facet_counts' => []]);
+    }
+
     private function _resolve(string $name): string
     {
         return $this->aliases[$name] ?? $name;

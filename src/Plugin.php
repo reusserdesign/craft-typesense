@@ -8,9 +8,11 @@ use craft\base\Plugin as BasePlugin;
 use craft\events\BulkOpEvent;
 use craft\events\ElementEvent;
 use craft\events\RegisterComponentTypesEvent;
+use craft\events\RegisterTemplateRootsEvent;
 use craft\services\Elements;
 use craft\services\Utilities;
 use craft\web\twig\variables\CraftVariable;
+use craft\web\View;
 use reusser\typesense\engines\TypesenseEngine;
 use reusser\typesense\models\Settings;
 use reusser\typesense\services\Indexer;
@@ -109,6 +111,15 @@ class Plugin extends BasePlugin
             Utilities::EVENT_REGISTER_UTILITIES,
             function (RegisterComponentTypesEvent $event) {
                 $event->types[] = TypesenseUtility::class;
+            },
+        );
+
+        // Front-end partials: include('typesense/filters', {...}). A site template at templates/typesense/ overrides it.
+        Event::on(
+            View::class,
+            View::EVENT_REGISTER_SITE_TEMPLATE_ROOTS,
+            function (RegisterTemplateRootsEvent $event) {
+                $event->roots['typesense'] = __DIR__ . '/templates/site';
             },
         );
     }

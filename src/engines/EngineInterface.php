@@ -44,4 +44,13 @@ interface EngineInterface
      * @return array<string, mixed>
      */
     public function search(string $collection, array $params): array;
+
+    /**
+     * Runs several searches against one collection in one request. Responses come back in the same order;
+     * a failed search has an `error` key.
+     *
+     * @param  array<int, array<string, mixed>>  $searches
+     * @return array<int, array<string, mixed>>
+     */
+    public function multiSearch(string $collection, array $searches): array;
 }
