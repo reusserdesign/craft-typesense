@@ -5,8 +5,11 @@ namespace reusser\typesense\services;
 use Craft;
 use craft\base\Component;
 use craft\base\ElementInterface;
+use craft\helpers\DateTimeHelper;
+use craft\helpers\Db;
 use craft\helpers\ElementHelper;
 use craft\helpers\Queue;
+use DateTime;
 use Generator;
 use reusser\typesense\jobs\RebuildIndex;
 use reusser\typesense\jobs\SyncBulkOp;
@@ -100,7 +103,14 @@ class Sync extends Component
 
     public function rebuild(IndexDefinition $def): int
     {
-        return Plugin::getInstance()->indexer->rebuild($def, $this->documents($def));
+        // Saves during the import go to the old collection; replay them on the new one once it's live
+        $startedAt = DateTimeHelper::now()->modify('-1 second');
+
+        return Plugin::getInstance()->indexer->rebuild(
+            $def,
+            $this->documents($def),
+            fn () => $this->_resyncChangedSince($def, $startedAt),
+        );
     }
 
     /**
@@ -114,6 +124,25 @@ class Sync extends Component
             if ($document !== null) {
                 yield $document;
             }
+        }
+    }
+
+    /**
+     * Upserts or removes every element of the index's type saved, disabled or trashed since $since.
+     */
+    private function _resyncChangedSince(IndexDefinition $def, DateTime $since): void
+    {
+        $date = Db::prepareDateForDb($since);
+        $ids = $def->elementType::find()
+            ->siteId('*')
+            ->status(null)
+            ->trashed(null)
+            ->unique()
+            ->andWhere(['or', ['>=', 'elements.dateUpdated', $date], ['>=', 'elements.dateDeleted', $date]])
+            ->ids();
+
+        foreach ($ids as $id) {
+            $this->syncElement($def->elementType, (int) $id);
         }
     }
 

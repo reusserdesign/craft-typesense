@@ -115,3 +115,38 @@ it('uses unique collection names for back-to-back rebuilds', function () {
 
     expect($engine->getAlias('local_content'))->not->toBe($first);
 });
+
+it('drops the new collection and keeps the old one live when the import fails', function () {
+    $engine = fakeEngine();
+    $indexer = new Indexer($engine, 'local_');
+    $indexer->rebuild(contentDef(), docs(2));
+    $live = $engine->getAlias('local_content');
+
+    $failing = (function () {
+        yield ['id' => '1-1', 'title' => 'Doc 1', 'elementId' => 1, 'siteId' => 1];
+        throw new RuntimeException('transformer blew up');
+    })();
+
+    expect(fn () => $indexer->rebuild(contentDef(), $failing))->toThrow(RuntimeException::class, 'transformer blew up')
+        ->and($engine->getAlias('local_content'))->toBe($live)
+        ->and(array_keys($engine->collections))->toBe([$live])
+        ->and($engine->collections[$live])->toHaveCount(2);
+});
+
+it('runs afterSwap once the alias points at the new collection', function () {
+    $engine = fakeEngine();
+    $indexer = new Indexer($engine, 'local_');
+    $indexer->rebuild(contentDef(), docs(1));
+
+    $seen = null;
+    $indexer->rebuild(contentDef(), docs(2), function () use ($engine, $indexer, &$seen) {
+        $seen = $engine->getAlias('local_content');
+        // An edit made mid-rebuild, re-synced after the swap, lands in the live collection
+        $indexer->sync(contentDef(), '1-1', ['id' => '1-1', 'title' => 'Edited', 'elementId' => 1, 'siteId' => 1]);
+    });
+
+    $live = $engine->getAlias('local_content');
+    expect($seen)->toBe($live)
+        ->and($engine->collections[$live]['1-1']['title'])->toBe('Edited')
+        ->and($engine->collections)->toHaveCount(1);
+});

@@ -5,6 +5,7 @@ namespace reusser\typesense\services;
 use Closure;
 use reusser\typesense\engines\EngineInterface;
 use reusser\typesense\models\IndexDefinition;
+use Throwable;
 
 /**
  * Writes documents to Typesense. Knows nothing about Craft elements, so it can be unit tested.
@@ -62,18 +63,27 @@ class Indexer
     }
 
     /**
-     * Zero-downtime rebuild: build a new collection, point the alias at it, drop the old one.
+     * Builds a fresh collection, then swaps the alias to it. Search keeps reading the old collection until the swap.
      *
      * @param  iterable<array<string, mixed>>  $documents
+     * @param  (callable(): void)|null  $afterSwap  re-syncs elements changed during the import; their saves went to the old collection
      */
-    public function rebuild(IndexDefinition $index, iterable $documents): int
+    public function rebuild(IndexDefinition $index, iterable $documents, ?callable $afterSwap = null): int
     {
         $alias = $this->collectionName($index);
         $collection = $alias . '_' . ($this->_suffix)();
         $previous = $this->engine->getAlias($alias);
 
         $this->engine->createCollection($index->schema($collection));
-        $count = $this->import($index, $documents, $collection);
+
+        try {
+            $count = $this->import($index, $documents, $collection);
+        } catch (Throwable $e) {
+            // Old collection stays live; don't leave the half-built one behind
+            $this->engine->dropCollection($collection);
+
+            throw $e;
+        }
 
         // A real collection named like the alias would shadow it.
         if ($previous === null && $this->engine->collectionExists($alias)) {
@@ -84,6 +94,10 @@ class Indexer
 
         if ($previous !== null && $previous !== $collection) {
             $this->engine->dropCollection($previous);
+        }
+
+        if ($afterSwap !== null) {
+            $afterSwap();
         }
 
         return $count;
