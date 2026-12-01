@@ -6,6 +6,7 @@ use Closure;
 use craft\base\ElementInterface;
 use craft\elements\db\ElementQueryInterface;
 use InvalidArgumentException;
+use reusser\typesense\support\Rules;
 
 /**
  * One index as declared in config/typesense.php.
@@ -26,6 +27,8 @@ final class IndexDefinition
      * @param  int[]|string  $sites
      * @param  array<string, mixed>  $searchParams
      * @param  array<string, mixed>|false  $ranking
+     * @param  array<int|string, string[]>  $synonyms
+     * @param  array<string, mixed>  $pins
      */
     private function __construct(
         public readonly string $handle,
@@ -38,6 +41,8 @@ final class IndexDefinition
         private readonly array|Closure $searchParams = [],
         private readonly ?Closure $dependents = null,
         public readonly array|false $ranking = [],
+        public readonly array $synonyms = [],
+        public readonly array $pins = [],
     ) {}
 
     /**
@@ -72,6 +77,9 @@ final class IndexDefinition
             array_filter($config['schema']['fields'], fn (array $f) => in_array($f['type'], ['string', 'string[]'], true)),
         ));
 
+        // Fail on bad rules at boot, not halfway through a rebuild
+        Rules::synonyms($config['synonyms'] ?? []);
+
         return new self(
             $handle,
             $config['elementType'],
@@ -83,6 +91,8 @@ final class IndexDefinition
             is_callable($config['searchParams'] ?? null) ? Closure::fromCallable($config['searchParams']) : ($config['searchParams'] ?? []),
             isset($config['dependents']) ? Closure::fromCallable($config['dependents']) : null,
             $config['ranking'] ?? [],
+            $config['synonyms'] ?? [],
+            $config['pins'] ?? [],
         );
     }
 
@@ -166,5 +176,19 @@ final class IndexDefinition
     public function includesSite(int $siteId): bool
     {
         return $this->sites === '*' || in_array($siteId, $this->sites, true);
+    }
+
+    /**
+     * Typesense synonyms and overrides for this index.
+     *
+     * @param  int[]  $siteIds  sites to pin on
+     * @return array{synonyms: array<string, array<string, mixed>>, overrides: array<string, array<string, mixed>>}
+     */
+    public function rules(array $siteIds): array
+    {
+        return [
+            'synonyms' => Rules::synonyms($this->synonyms),
+            'overrides' => Rules::overrides($this->pins, $siteIds),
+        ];
     }
 }

@@ -94,3 +94,31 @@ it('counts each facet without its own filter in one multi-search', function () {
     expect($merged['found'])->toBe(1)
         ->and(array_column($merged['facet_counts'][0]['counts'], 'count', 'value'))->toEqual(['2023' => 2, '2024' => 1]);
 });
+
+it('applies synonyms and site-scoped pins', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string']]],
+        'synonyms' => [['jobs', 'careers']],
+        'pins' => ['give' => ['pin' => [3], 'hide' => [2]]],
+    ]);
+    $docs = [];
+    foreach ([1, 2] as $site) {
+        $docs[] = ['id' => "1-$site", 'elementId' => 1, 'siteId' => $site, 'title' => 'Careers'];
+        $docs[] = ['id' => "2-$site", 'elementId' => 2, 'siteId' => $site, 'title' => 'Give online'];
+        $docs[] = ['id' => "3-$site", 'elementId' => 3, 'siteId' => $site, 'title' => 'Stewardship'];
+    }
+    $this->def = $def;
+    $this->indexer->rebuild($def, $docs, rules: $def->rules([1, 2]));
+    $alias = $this->indexer->collectionName($def);
+    $ids = fn (string $q, int $site) => array_map(
+        fn ($h) => $h['document']['id'],
+        $this->engine->search($alias, SearchParams::build($def, $q, ['siteId' => $site]))['hits'],
+    );
+
+    expect($ids('jobs', 1))->toBe(['1-1'])
+        ->and($ids('give', 1))->toBe(['3-1'])
+        ->and($ids('Give', 2))->toBe(['3-2']);
+});

@@ -1,0 +1,16 @@
+{#
+ # Logs this search for Utilities → Typesense. Include once on the results page, on page 1 only:
+ #   {% if pageInfo.currentPage == 1 %}{{ include('typesense/track', { index: 'content', query: keywords, result: typesense }) }}{% endif %}
+ # Runs in the browser, so it still counts when Blitz serves the page from cache.
+ #}
+{% if query|trim|length > 1 and result.error is null %}
+    <script>
+        (function () {
+            var data = new FormData();
+            data.append('index', {{ index|json_encode|raw }});
+            data.append('q', {{ query|json_encode(constant('JSON_HEX_TAG'))|raw }});
+            data.append('found', {{ result.total|json_encode|raw }});
+            navigator.sendBeacon && navigator.sendBeacon({{ actionUrl('typesense/searches/track')|json_encode|raw }}, data);
+        })();
+    </script>
+{% endif %}

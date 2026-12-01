@@ -62,6 +62,17 @@ class IndexController extends Controller
     }
 
     /**
+     * Pushes synonyms and pins from config/typesense.php to the live collection. Rebuilds do this too.
+     */
+    public function actionRules(): int
+    {
+        return $this->_each(function (IndexDefinition $def) {
+            Plugin::getInstance()->sync->syncRules($def);
+            $this->stdout(sprintf("  %s: %d synonyms, %d pins\n", $def->handle, count($def->synonyms), count($def->pins)), Console::FG_GREEN);
+        });
+    }
+
+    /**
      * Deletes the collection and alias.
      */
     public function actionFlush(): int

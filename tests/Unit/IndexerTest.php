@@ -150,3 +150,24 @@ it('runs afterSwap once the alias points at the new collection', function () {
         ->and($engine->collections[$live]['1-1']['title'])->toBe('Edited')
         ->and($engine->collections)->toHaveCount(1);
 });
+
+it('pushes rules into the new collection before the swap', function () {
+    $engine = fakeEngine();
+    $indexer = new Indexer($engine, 'local_', suffix: fn () => 'new');
+    $rules = ['synonyms' => ['cfg-syn-a' => ['synonyms' => ['a', 'b']]], 'overrides' => ['cfg-pin-x' => ['rule' => []]]];
+
+    $indexer->rebuild(contentDef(), docs(1), rules: $rules);
+
+    expect($engine->rules['local_content_new'])->toBe($rules);
+});
+
+it('replaces config rules and leaves hand-made ones', function () {
+    $engine = fakeEngine();
+    $indexer = new Indexer($engine, 'local_');
+    $indexer->rebuild(contentDef(), docs(1), rules: ['synonyms' => ['cfg-syn-old' => ['synonyms' => ['x', 'y']]], 'overrides' => []]);
+    $engine->upsertRule('local_content', 'synonyms', 'manual', ['synonyms' => ['p', 'q']]);
+
+    $indexer->syncRules(contentDef(), ['synonyms' => ['cfg-syn-new' => ['synonyms' => ['a', 'b']]], 'overrides' => []]);
+
+    expect(array_keys($engine->rules[$engine->aliases['local_content']]['synonyms']))->toEqualCanonicalizing(['manual', 'cfg-syn-new']);
+});

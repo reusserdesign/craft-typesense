@@ -5,6 +5,7 @@ namespace reusser\typesense\services;
 use Closure;
 use reusser\typesense\engines\EngineInterface;
 use reusser\typesense\models\IndexDefinition;
+use reusser\typesense\support\Rules;
 use Throwable;
 
 /**
@@ -67,8 +68,9 @@ class Indexer
      *
      * @param  iterable<array<string, mixed>>  $documents
      * @param  (callable(): void)|null  $afterSwap  re-syncs elements changed during the import; their saves went to the old collection
+     * @param  array{synonyms?: array<string, array<string, mixed>>, overrides?: array<string, array<string, mixed>>}  $rules
      */
-    public function rebuild(IndexDefinition $index, iterable $documents, ?callable $afterSwap = null): int
+    public function rebuild(IndexDefinition $index, iterable $documents, ?callable $afterSwap = null, array $rules = []): int
     {
         $alias = $this->collectionName($index);
         $collection = $alias . '_' . ($this->_suffix)();
@@ -78,6 +80,7 @@ class Indexer
 
         try {
             $count = $this->import($index, $documents, $collection);
+            $this->syncRules($index, $rules, $collection);
         } catch (Throwable $e) {
             // Old collection stays live; don't leave the half-built one behind
             $this->engine->dropCollection($collection);
@@ -101,6 +104,30 @@ class Indexer
         }
 
         return $count;
+    }
+
+    /**
+     * Makes the collection's config rules (ids starting `cfg-`) match $rules. Rules added by hand are left alone.
+     *
+     * @param  array{synonyms?: array<string, array<string, mixed>>, overrides?: array<string, array<string, mixed>>}  $rules
+     */
+    public function syncRules(IndexDefinition $index, array $rules, ?string $collection = null): void
+    {
+        $collection ??= $this->collectionName($index);
+
+        foreach (['synonyms', 'overrides'] as $type) {
+            $wanted = $rules[$type] ?? [];
+
+            foreach ($this->engine->rules($collection, $type) as $id) {
+                if (str_starts_with($id, Rules::PREFIX) && !isset($wanted[$id])) {
+                    $this->engine->deleteRule($collection, $type, $id);
+                }
+            }
+
+            foreach ($wanted as $id => $rule) {
+                $this->engine->upsertRule($collection, $type, $id, $rule);
+            }
+        }
     }
 
     /**

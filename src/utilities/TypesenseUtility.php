@@ -29,6 +29,8 @@ class TypesenseUtility extends Utility
         $plugin = Plugin::getInstance();
         $rows = [];
         $error = null;
+        $topSearches = $plugin->analytics->top();
+        $zeroSearches = $plugin->analytics->top(zeroOnly: true);
 
         try {
             $engine = $plugin->indexer->engine();
@@ -52,6 +54,9 @@ class TypesenseUtility extends Utility
         return Craft::$app->getView()->renderTemplate('typesense/_utility', [
             'rows' => $rows,
             'error' => $error,
+            'topSearches' => $topSearches,
+            'zeroSearches' => $zeroSearches,
+            'analytics' => $plugin->getSettings()->analytics,
         ]);
     }
 }

@@ -102,6 +102,24 @@ class InMemoryEngine implements EngineInterface
             ?? array_fill(0, count($searches), ['found' => 0, 'hits' => [], 'facet_counts' => []]);
     }
 
+    /** @var array<string, array<string, array<string, array<string, mixed>>>> collection => type => id => rule */
+    public array $rules = [];
+
+    public function rules(string $collection, string $type): array
+    {
+        return array_keys($this->rules[$this->_resolve($collection)][$type] ?? []);
+    }
+
+    public function upsertRule(string $collection, string $type, string $id, array $rule): void
+    {
+        $this->rules[$this->_resolve($collection)][$type][$id] = $rule;
+    }
+
+    public function deleteRule(string $collection, string $type, string $id): void
+    {
+        unset($this->rules[$this->_resolve($collection)][$type][$id]);
+    }
+
     private function _resolve(string $name): string
     {
         return $this->aliases[$name] ?? $name;

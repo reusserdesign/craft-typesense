@@ -37,3 +37,35 @@
     </table>
     <p class="light">“Eligible” counts elements across all sites. Rebuilds run in the queue and swap in with no downtime.</p>
 {% endif %}
+
+{% if analytics %}
+    <hr>
+    <h2>Searches, last 30 days</h2>
+    {% if topSearches is empty %}
+        <p class="light">Nothing logged yet. Add <code>{{ "{{ include('typesense/track', {...}) }}" }}</code> to the search results template.</p>
+    {% else %}
+        <div class="flex flex-nowrap" style="align-items: flex-start; gap: 24px;">
+            {% for table in [
+                { title: 'Most searched', rows: topSearches },
+                { title: 'No results', rows: zeroSearches, note: 'Candidates for a synonym, a pin, or new content.' },
+            ] %}
+                <div style="flex: 1;">
+                    <h3>{{ table.title }}</h3>
+                    {% if table.note ?? false %}<p class="light">{{ table.note }}</p>{% endif %}
+                    {% if table.rows is empty %}
+                        <p class="light">None.</p>
+                    {% else %}
+                        <table class="data fullwidth">
+                            <thead><tr><th>Query</th><th>Searches</th><th>Results</th></tr></thead>
+                            <tbody>
+                                {% for row in table.rows %}
+                                    <tr><td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endif %}

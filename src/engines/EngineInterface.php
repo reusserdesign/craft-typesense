@@ -53,4 +53,23 @@ interface EngineInterface
      * @return array<int, array<string, mixed>>
      */
     public function multiSearch(string $collection, array $searches): array;
+
+    /**
+     * Ids of a collection's synonyms or overrides.
+     *
+     * @param  'synonyms'|'overrides'  $type
+     * @return string[]
+     */
+    public function rules(string $collection, string $type): array;
+
+    /**
+     * @param  'synonyms'|'overrides'  $type
+     * @param  array<string, mixed>  $rule
+     */
+    public function upsertRule(string $collection, string $type, string $id, array $rule): void;
+
+    /**
+     * @param  'synonyms'|'overrides'  $type
+     */
+    public function deleteRule(string $collection, string $type, string $id): void;
 }

@@ -30,6 +30,12 @@ class Settings extends Model
     /** Turn off automatic sync on element save/delete, e.g. during big imports. */
     public bool $sync = true;
 
+    /** Log searches sent by the typesense/track partial. */
+    public bool $analytics = true;
+
+    /** Days to keep logged searches; garbage collection deletes older ones. */
+    public int $analyticsRetentionDays = 90;
+
     /** @var array<string, array<string, mixed>> handle => index config */
     public array $indexes = [];
 
@@ -58,7 +64,7 @@ class Settings extends Model
     {
         return [
             [['host', 'port', 'protocol', 'apiKey'], 'required'],
-            [['batchSize', 'timeout'], 'integer', 'min' => 1],
+            [['batchSize', 'timeout', 'analyticsRetentionDays'], 'integer', 'min' => 1],
         ];
     }
 }

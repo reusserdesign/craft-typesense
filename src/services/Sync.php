@@ -110,7 +110,16 @@ class Sync extends Component
             $def,
             $this->documents($def),
             fn () => $this->_resyncChangedSince($def, $startedAt),
+            $def->rules($this->_siteIds($def)),
         );
+    }
+
+    /**
+     * Pushes synonyms and pins from config to the live collection without a rebuild.
+     */
+    public function syncRules(IndexDefinition $def): void
+    {
+        Plugin::getInstance()->indexer->syncRules($def, $def->rules($this->_siteIds($def)));
     }
 
     /**

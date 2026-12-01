@@ -1,0 +1,61 @@
+<?php
+
+namespace reusser\typesense\services;
+
+use craft\base\Component;
+use craft\db\Query;
+use craft\helpers\Db;
+use DateTime;
+use reusser\typesense\migrations\Install;
+use reusser\typesense\support\QueryLog;
+
+/**
+ * What people search for, and which searches find nothing. Stores the query text only, nothing about the visitor.
+ */
+class Analytics extends Component
+{
+    public function log(string $indexHandle, int $siteId, ?string $query, int $found): void
+    {
+        $query = QueryLog::normalize($query);
+        if ($query === null) {
+            return;
+        }
+
+        Db::insert(Install::SEARCHES, [
+            'indexHandle' => $indexHandle,
+            'siteId' => $siteId,
+            'query' => $query,
+            'found' => max(0, $found),
+            'dateCreated' => Db::prepareDateForDb(new DateTime),
+        ]);
+    }
+
+    /**
+     * @return array<int, array{query: string, searches: int, found: int}>
+     */
+    public function top(int $days = 30, int $limit = 25, bool $zeroOnly = false): array
+    {
+        $query = (new Query)
+            ->select(['query', 'searches' => 'COUNT(*)', 'found' => 'MAX([[found]])'])
+            ->from(Install::SEARCHES)
+            ->where(['>=', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))])
+            ->groupBy(['query'])
+            ->orderBy(['searches' => SORT_DESC, 'query' => SORT_ASC])
+            ->limit($limit);
+
+        if ($zeroOnly) {
+            $query->having(['MAX([[found]])' => 0]);
+        }
+
+        return array_map(fn (array $row) => [
+            'query' => (string) $row['query'],
+            'searches' => (int) $row['searches'],
+            'found' => (int) $row['found'],
+        ], $query->all());
+    }
+
+    public function prune(int $days): void
+    {
+        Db::delete(Install::SEARCHES, ['<', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))]);
+    }
+}

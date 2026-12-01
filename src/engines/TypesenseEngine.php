@@ -126,4 +126,24 @@ class TypesenseEngine implements EngineInterface
 
         return $response['results'] ?? [];
     }
+
+    public function rules(string $collection, string $type): array
+    {
+        $response = $this->client->collections[$collection]->{$type}->retrieve();
+
+        return array_column($response[$type] ?? [], 'id');
+    }
+
+    public function upsertRule(string $collection, string $type, string $id, array $rule): void
+    {
+        $this->client->collections[$collection]->{$type}->upsert($id, $rule);
+    }
+
+    public function deleteRule(string $collection, string $type, string $id): void
+    {
+        try {
+            $this->client->collections[$collection]->{$type}[$id]->delete();
+        } catch (ObjectNotFound) {
+        }
+    }
 }

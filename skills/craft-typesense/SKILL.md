@@ -57,6 +57,7 @@ What to change per site:
 - **`schema`**: every field the transformer returns. Mark fields you filter on `facet`, fields you sort on `sort`, and display-only fields `index: false`. The plugin adds `elementId` and `siteId` itself.
 - **`$sectionPriority`**: a tie-breaker between equally relevant matches (pages and articles ahead of people). Ask the client or content strategist if it isn't obvious.
 - **`dependents`**: when saving element A changes document B (a fragment's text lives in its parent), return B so it gets re-synced. When folding in children, only include live ones from the same site. Otherwise disabled content leaks into the parent's text.
+- **`synonyms` / `pins`**: start small and base them on real queries (see Analytics). Check a group's effect before keeping it: compare `found` with `enable_synonyms=false`. On umc1125, adding "give" and "offering" took "donate" from 63 to 1,697 results, so that group became one-way.
 - **`queue`**: set to `false` locally so edits show up right away, and `true` elsewhere.
 
 Then rebuild and sanity-check:
@@ -88,6 +89,7 @@ For a language field: use the editor's value first, then `Language::detectScript
 - **Snippets**: use `typesense.safeHighlight(id, field)`, never `highlight()|raw`. It escapes everything and lets through only bare `<mark>` tags. `striptags('<mark>')|raw` is an XSS hole.
 - **Filter pills** (content type, language): use `craft.typesense.facetedSearch()` with `craft.typesense.requestFilters()`. Each row's counts ignore that row's own filter, so every option stays visible, in one request. Use the `typesense/filters` partial, or the site's own markup. Give each row a visible label, and make the rows look different, or people can't tell which one they're clicking.
 - **Suggestions endpoint**: `craft.typesense.search('content', q, { perPage: 5 })`, keeping its existing HTML.
+- **Analytics**: include `typesense/track` on page 1 of the results. After a few weeks, check Utilities → Typesense → No results and add synonyms or pins for them.
 - **Listings**: only use Typesense when there are keywords: `.search(ids is null ? keywords : null).id(ids).fixedOrder(ids is not null)`. With no keywords, the plain Craft query is cheaper and keeps its own sort order.
 
 ## 6. Tests and checks

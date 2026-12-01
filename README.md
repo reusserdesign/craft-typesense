@@ -95,6 +95,35 @@ Optional `ranking` keys:
 
 The `sort_by` it builds never has more than 3 fields, the most Typesense allows. Blank queries sort by priority and recency only. Precedence, highest last: ranking, `searchParams`, the `sort` search option, `params`. Set `'ranking' => false` for plain Typesense defaults.
 
+## Synonyms and pins
+
+```php
+'synonyms' => [
+    ['umc', 'united methodist', 'methodist'],   // every word matches the others
+    'donate' => ['donation', 'giving'],          // one-way: "donate" also finds these, not the reverse
+],
+'pins' => [
+    'give' => [123, 456],                         // entry ids shown first for this exact query, in order
+    'jobs' => ['pin' => [789], 'hide' => [12]],
+],
+```
+
+Rebuilds push both, and `typesense/index/rules` pushes changes right away. Only rules with ids starting `cfg-` are managed, so rules added in the Typesense dashboard stay. Pinned hits still respect filters and the site scope (`filter_curated_hits`). Keep synonym groups narrow: a common word ("give", "offering") pulls in large parts of the site.
+
+These use per-collection synonyms and overrides, which Typesense 29 has. Typesense 30 replaces them with synonym and curation sets.
+
+## Search analytics
+
+Include the beacon on the results page, on page 1:
+
+```twig
+{% if pageInfo.currentPage == 1 %}
+    {{ include('typesense/track', { index: 'content', query: keywords, result: typesense }) }}
+{% endif %}
+```
+
+It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Typesense lists the most searched queries and the ones with no results over 30 days, which are the candidates for synonyms, pins or new content. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The endpoint is anonymous, so treat the counts as a guide rather than exact numbers.
+
 ## Console
 
 ```bash
@@ -102,6 +131,7 @@ php craft typesense/index/list
 php craft typesense/index/rebuild [--index=content] [--queue]
 php craft typesense/index/import  [--index=content]   # upsert into the live collection, no swap
 php craft typesense/index/flush   [--index=content]
+php craft typesense/index/rules   [--index=content]   # push synonyms and pins without a rebuild
 ```
 
 Status changes that happen without a save (future post dates, expiry dates) aren't caught by events. Schedule a nightly `rebuild` in production.
