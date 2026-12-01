@@ -3,7 +3,7 @@
   "description": "Index, sync and search Craft CMS elements with Typesense.",
   "type": "craft-plugin",
   "version": "1.0.0",
-  "license": "proprietary",
+  "license": "MIT",
   "authors": [{ "name": "Reusser" }],
   "require": {
     "php": "^8.2",
