@@ -38,6 +38,12 @@ beforeEach(function () {
 afterEach(function () {
     if (isset($this->indexer)) {
         $this->indexer->flush($this->def);
+        // Anything a failed test left behind
+        foreach (array_column($this->engine->listCollections(), 'name') as $name) {
+            if (str_starts_with($name, $this->prefix)) {
+                $this->engine->dropCollection($name);
+            }
+        }
     }
 });
 
