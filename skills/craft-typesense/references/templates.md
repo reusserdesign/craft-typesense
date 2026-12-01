@@ -1,0 +1,111 @@
+# Template patterns
+
+Template code from umc1125. Rename the index (`content`), sections and translation keys to fit the site.
+
+## Search page (`templates/search/_entry.twig`)
+
+```twig
+{% set keywords = craft.app.request.getParam('keywords') %}
+{% set sectionFilter = craft.app.request.getParam('section') %}
+{% set languageFilter = craft.app.request.getParam('lang') %}
+
+{% if keywords %}
+    {# Typesense ranks the top 250 matches; Craft paginates and renders them #}
+    {% set typesense = craft.typesense.search('content', keywords, {
+        perPage : 250,
+        facets : ['section', 'language'],
+        filters : { section : sectionFilter, language : languageFilter },
+    }) %}
+
+    {# Each row's counts skip its own filter but keep the other row's, so every option stays visible #}
+    {% set sectionCounts = languageFilter or sectionFilter
+        ? craft.typesense.search('content', keywords, { perPage : 1, facets : ['section'], filters : { language : languageFilter } }).facet('section')
+        : typesense.facet('section') %}
+    {% set languageCounts = languageFilter or sectionFilter
+        ? craft.typesense.search('content', keywords, { perPage : 1, facets : ['language'], filters : { section : sectionFilter } }).facet('language')
+        : typesense.facet('language') %}
+
+    {% if typesense.error is null %}
+        {% set results = craft.entries.id(typesense.ids ?: [0]).fixedOrder().limit(20) %}
+    {% else %}
+        {# Typesense down: fall back to Craft search #}
+        {% set results = craft.entries.section(sectionFilter ?: ['not', 'search']).uri(':notempty:').search(keywords).orderBy('score').limit(20) %}
+    {% endif %}
+
+    {% paginate results as pageInfo, pageEntries %}
+    {% for result in pageEntries %}
+        {% set snippet = typesense.safeHighlight(result.id, 'summary') ?? typesense.safeHighlight(result.id, 'content') %}
+        <h3><a href="{{ result.url }}">{{ result.title }}</a></h3>
+        {% if snippet %}<p>{{ snippet }}</p>{% endif %}
+    {% endfor %}
+{% endif %}
+```
+
+`filters` skips null values, so an unset filter adds no condition.
+
+## Filter pills
+
+```twig
+{% if sectionCounts|length > 1 %}
+    {% set allCount = sectionCounts|reduce((sum, count) => sum + count, 0) %}
+    <nav class="searchFilters" aria-labelledby="searchFiltersType">
+        <span class="searchFilters__label" id="searchFiltersType">{{ 'filterType'|translate }}</span>
+        <ul role="list">
+            <li><a href="{{ url('search', { keywords : keywords, lang : languageFilter }|filter(v => v)) }}"{% if not sectionFilter %} aria-current="true"{% endif %}>
+                {{ 'allResults'|translate }} <span class="count">{{ allCount|number_format }}</span></a></li>
+            {% for handle, count in sectionCounts %}
+                {% set section = craft.app.entries.getSectionByHandle(handle) %}
+                {% if section %}
+                    <li><a href="{{ url('search', { keywords : keywords, section : handle, lang : languageFilter }|filter(v => v)) }}"{% if sectionFilter == handle %} aria-current="true"{% endif %}>
+                        {{ section.name|t('site') }} <span class="count">{{ count|number_format }}</span></a></li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    </nav>
+{% endif %}
+```
+
+Language pills follow the same pattern. Show each language's name in that language, and add `lang` and `hreflang` so screen readers pronounce it correctly:
+
+```twig
+<a href="…" lang="{{ code }}" hreflang="{{ code }}">
+    {{ craft.app.i18n.getLocaleById(code).getDisplayName(code)|capitalize }}
+</a>
+```
+
+The site's global `li::before` list markers will usually show up on the pills; turn them off on `.searchFilters li::before { content: none; }`.
+
+## Suggestions endpoint (`templates/ajax/searchSuggestions.twig`)
+
+```twig
+{% set keywords = (craft.app.request.getQueryParam('keywords') ?? '')|trim %}
+{% if keywords|length >= 2 %}
+    {% set search = craft.typesense.search('content', keywords, { perPage : 5 }) %}
+    <div class="panel" data-total="{{ search.total }}" data-shown="{{ search.elements|length }}">
+        {% for result in search.elements %}
+            <a href="{{ result.url }}">{{ result.title }}</a>
+        {% endfor %}
+    </div>
+{% endif %}
+```
+
+Keep whatever HTML the existing JS expects.
+
+## Listing keyword search
+
+```twig
+{% set keywordIds = null %}
+{% if searchKeywords %}
+    {% set typesense = craft.typesense.search('content', searchKeywords, { perPage : 250, filters : { section : 'blogPostings' } }) %}
+    {% set keywordIds = typesense.error is null ? (typesense.ids ?: [0]) : null %}
+{% endif %}
+
+{% set query = craft.entries
+    .section('blogPostings')
+    .search(keywordIds is null ? searchKeywords : null)
+    .id(keywordIds)
+    .fixedOrder(keywordIds is not null)
+    .postDate(searchYear) %}
+```
+
+Year and category filters stay as Craft criteria on top of the Typesense ids, so the existing filter bar keeps working unchanged.
