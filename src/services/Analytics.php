@@ -31,15 +31,15 @@ class Analytics extends Component
     }
 
     /**
-     * @return array<int, array{query: string, searches: int, found: int}>
+     * @return array<int, array{indexHandle: string, query: string, searches: int, found: int}>
      */
     public function top(int $days = 30, int $limit = 25, bool $zeroOnly = false): array
     {
         $query = (new Query)
-            ->select(['query', 'searches' => 'COUNT(*)', 'found' => 'MAX([[found]])'])
+            ->select(['indexHandle', 'query', 'searches' => 'COUNT(*)', 'found' => 'MAX([[found]])'])
             ->from(Install::SEARCHES)
             ->where(['>=', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))])
-            ->groupBy(['query'])
+            ->groupBy(['indexHandle', 'query'])
             ->orderBy(['searches' => SORT_DESC, 'query' => SORT_ASC])
             ->limit($limit);
 
@@ -48,6 +48,7 @@ class Analytics extends Component
         }
 
         return array_map(fn (array $row) => [
+            'indexHandle' => (string) $row['indexHandle'],
             'query' => (string) $row['query'],
             'searches' => (int) $row['searches'],
             'found' => (int) $row['found'],

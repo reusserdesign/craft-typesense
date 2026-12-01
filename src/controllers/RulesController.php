@@ -1,0 +1,144 @@
+<?php
+
+namespace reusser\typesense\controllers;
+
+use Craft;
+use craft\elements\Entry;
+use craft\web\Controller;
+use reusser\typesense\models\IndexDefinition;
+use reusser\typesense\Plugin;
+use reusser\typesense\support\RuleRows;
+use Throwable;
+use yii\web\NotFoundHttpException;
+use yii\web\Response;
+
+/**
+ * CP pages for editing synonyms and pins. Each save pushes the index's rules to Typesense straight away.
+ */
+class RulesController extends Controller
+{
+    public function beforeAction($action): bool
+    {
+        $this->requireCpRequest();
+        $this->requirePermission(Plugin::PERMISSION_RULES);
+
+        return parent::beforeAction($action);
+    }
+
+    public function actionIndex(?string $index = null): Response
+    {
+        $indexes = Plugin::getInstance()->indexes->all();
+        if (!$indexes) {
+            throw new NotFoundHttpException('No Typesense indexes configured.');
+        }
+
+        $def = $index ? $this->_index($index) : reset($indexes);
+        $store = Plugin::getInstance()->ruleStore;
+
+        return $this->renderTemplate('typesense/_rules/index', [
+            'def' => $def,
+            'indexes' => $indexes,
+            'synonyms' => $store->all($def->handle, 'synonym'),
+            'pins' => $store->all($def->handle, 'pin'),
+            'configSynonyms' => $def->synonyms,
+            'configPins' => $def->pins,
+        ]);
+    }
+
+    public function actionEdit(string $index, string $type, ?int $id = null, ?array $rule = null): Response
+    {
+        $def = $this->_index($index);
+
+        if ($rule === null) {
+            $rule = $id ? Plugin::getInstance()->ruleStore->find($id) : [
+                'type' => $type,
+                'query' => $this->request->getQueryParam('query'),
+                'words' => [],
+                'pinIds' => [],
+                'hideIds' => [],
+            ];
+        }
+        if (!$rule || $rule['type'] !== $type) {
+            throw new NotFoundHttpException('Rule not found.');
+        }
+
+        return $this->renderTemplate('typesense/_rules/edit', [
+            'def' => $def,
+            'rule' => $rule,
+            'errors' => $rule['errors'] ?? [],
+            'pinned' => $this->_entries($rule['pinIds'] ?? []),
+            'hidden' => $this->_entries($rule['hideIds'] ?? []),
+        ]);
+    }
+
+    public function actionSave(): ?Response
+    {
+        $this->requirePostRequest();
+        $def = $this->_index((string) $this->request->getRequiredBodyParam('index'));
+        $type = (string) $this->request->getRequiredBodyParam('type');
+        $id = (int) $this->request->getBodyParam('id') ?: null;
+
+        if ($id && !Plugin::getInstance()->ruleStore->find($id)) {
+            throw new NotFoundHttpException('Rule not found.');
+        }
+
+        $rule = [
+            'id' => $id,
+            'indexHandle' => $def->handle,
+            'type' => $type,
+            'query' => (string) $this->request->getBodyParam('query'),
+            'words' => RuleRows::words((string) $this->request->getBodyParam('words')),
+            'pinIds' => array_filter((array) $this->request->getBodyParam('pinIds')),
+            'hideIds' => array_filter((array) $this->request->getBodyParam('hideIds')),
+        ];
+
+        $errors = Plugin::getInstance()->ruleStore->save($rule);
+        if ($errors) {
+            $this->setFailFlash(Craft::t('app', 'Couldn’t save rule.'));
+            Craft::$app->getUrlManager()->setRouteParams(['rule' => $rule + ['errors' => $errors]]);
+
+            return null;
+        }
+
+        return $this->_pushed($def, Craft::t('app', 'Rule saved.'));
+    }
+
+    public function actionDelete(): Response
+    {
+        $this->requirePostRequest();
+        $id = (int) $this->request->getRequiredBodyParam('id');
+        $rule = Plugin::getInstance()->ruleStore->find($id) ?? throw new NotFoundHttpException('Rule not found.');
+        $def = $this->_index($rule['indexHandle']);
+
+        Plugin::getInstance()->ruleStore->delete($id);
+
+        return $this->_pushed($def, Craft::t('app', 'Rule deleted.'));
+    }
+
+    private function _pushed(IndexDefinition $def, string $message): Response
+    {
+        try {
+            Plugin::getInstance()->sync->syncRules($def);
+            $this->setSuccessFlash($message);
+        } catch (Throwable $e) {
+            Craft::warning('Typesense rule sync failed: ' . $e->getMessage(), __METHOD__);
+            $this->setFailFlash($message . ' ' . Craft::t('app', 'Typesense couldn’t be reached, so it applies after the next rebuild.'));
+        }
+
+        return $this->redirect('typesense/' . $def->handle);
+    }
+
+    private function _index(string $handle): IndexDefinition
+    {
+        return Plugin::getInstance()->indexes->all()[$handle] ?? throw new NotFoundHttpException('Index not found.');
+    }
+
+    /**
+     * @param  int[]  $ids
+     * @return Entry[]
+     */
+    private function _entries(array $ids): array
+    {
+        return $ids ? Entry::find()->id($ids)->fixedOrder()->status(null)->site('*')->unique()->all() : [];
+    }
+}

@@ -1,0 +1,58 @@
+{% extends '_layouts/cp' %}
+{% import '_includes/forms' as forms %}
+{% set isPin = rule.type == 'pin' %}
+{% set title = (rule.id ?? false ? 'Edit ' : 'New ') ~ (isPin ? 'pin' : 'synonym') %}
+{% set crumbs = [{ label: 'Search rules', url: cpUrl("typesense/#{def.handle}") }] %}
+{% set fullPageForm = true %}
+
+{% block content %}
+    {{ actionInput('typesense/rules/save') }}
+    {{ hiddenInput('index', def.handle) }}
+    {{ hiddenInput('type', rule.type) }}
+    {% if rule.id ?? false %}{{ hiddenInput('id', rule.id) }}{% endif %}
+
+    {% if isPin %}
+        {{ forms.textField({
+            label: 'Search',
+            instructions: 'The exact search this applies to. Not case-sensitive.',
+            name: 'query',
+            value: rule.query,
+            errors: errors.query ?? null,
+            required: true,
+            autofocus: true,
+        }) }}
+        {{ forms.elementSelectField({
+            label: 'Show first',
+            instructions: 'In this order, ahead of everything else.',
+            name: 'pinIds',
+            elementType: 'craft\\elements\\Entry',
+            elements: pinned,
+            sortable: true,
+            errors: errors.pinIds ?? null,
+        }) }}
+        {{ forms.elementSelectField({
+            label: 'Hide',
+            instructions: 'Left out of the results for this search.',
+            name: 'hideIds',
+            elementType: 'craft\\elements\\Entry',
+            elements: hidden,
+        }) }}
+    {% else %}
+        {{ forms.textareaField({
+            label: 'Words',
+            instructions: 'Comma-separated or one per line. Phrases are fine.',
+            name: 'words',
+            value: rule.words|join(', '),
+            rows: 3,
+            errors: errors.words ?? null,
+            required: true,
+            autofocus: true,
+        }) }}
+        {{ forms.textField({
+            label: 'One-way from (optional)',
+            instructions: 'Only searches for this word find the words above, not the other way around. Use it when a word is everywhere in your content and would swamp the results.',
+            name: 'query',
+            value: rule.query,
+        }) }}
+    {% endif %}
+{% endblock %}

@@ -44,10 +44,9 @@ final class SearchParams
             $params['max_facet_values'] = 100;
         }
 
-        // Pinned hits skip filters by default, which would leak other sites' and sections' entries
-        if ($index->pins !== []) {
-            $params['filter_curated_hits'] = true;
-        }
+        // Pinned hits skip filters by default, which would leak other sites' and sections' entries.
+        // Always on: pins can come from the CP too, and it costs nothing without them.
+        $params['filter_curated_hits'] = true;
 
         // Later wins: ranking defaults, the index's own params, the sort option, raw params
         $params = array_merge($params, Ranking::params($index->ranking, $index->queryBy, $query), $index->searchParams($query));

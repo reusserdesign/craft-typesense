@@ -6,6 +6,7 @@ use Closure;
 use craft\base\ElementInterface;
 use craft\elements\db\ElementQueryInterface;
 use InvalidArgumentException;
+use reusser\typesense\support\RuleRows;
 use reusser\typesense\support\Rules;
 
 /**
@@ -182,13 +183,16 @@ final class IndexDefinition
      * Typesense synonyms and overrides for this index.
      *
      * @param  int[]  $siteIds  sites to pin on
+     * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>}  $extra  rules edited in the CP
      * @return array{synonyms: array<string, array<string, mixed>>, overrides: array<string, array<string, mixed>>}
      */
-    public function rules(array $siteIds): array
+    public function rules(array $siteIds, array $extra = []): array
     {
+        $merged = RuleRows::merge(['synonyms' => $this->synonyms, 'pins' => $this->pins], $extra);
+
         return [
-            'synonyms' => Rules::synonyms($this->synonyms),
-            'overrides' => Rules::overrides($this->pins, $siteIds),
+            'synonyms' => Rules::synonyms($merged['synonyms']),
+            'overrides' => Rules::overrides($merged['pins'], $siteIds),
         ];
     }
 }

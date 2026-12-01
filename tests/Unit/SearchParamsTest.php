@@ -113,7 +113,7 @@ it('applies ranking defaults, lets index params and the sort option override the
     expect(SearchParams::build($def, 'hope', ['sort' => 'title:asc'])['sort_by'])->toBe('title:asc');
 });
 
-it('filters pinned hits when the index has pins', function () {
+it('always filters pinned hits', function () {
     $def = IndexDefinition::fromConfig('content', [
         'elementType' => Entry::class,
         'criteria' => fn ($q) => $q,
@@ -123,5 +123,6 @@ it('filters pinned hits when the index has pins', function () {
     ]);
 
     expect(SearchParams::build($def, 'give', [])['filter_curated_hits'])->toBeTrue()
-        ->and(SearchParams::build(searchDef(), 'give', []))->not->toHaveKey('filter_curated_hits');
+        // Pins can also come from the CP, which the definition doesn't know about
+        ->and(SearchParams::build(searchDef(), 'give', [])['filter_curated_hits'])->toBeTrue();
 });

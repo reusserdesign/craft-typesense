@@ -9,16 +9,21 @@ use craft\events\BulkOpEvent;
 use craft\events\ElementEvent;
 use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterTemplateRootsEvent;
+use craft\events\RegisterUrlRulesEvent;
+use craft\events\RegisterUserPermissionsEvent;
 use craft\services\Elements;
 use craft\services\Gc;
+use craft\services\UserPermissions;
 use craft\services\Utilities;
 use craft\web\twig\variables\CraftVariable;
+use craft\web\UrlManager;
 use craft\web\View;
 use reusser\typesense\engines\TypesenseEngine;
 use reusser\typesense\models\Settings;
 use reusser\typesense\services\Analytics;
 use reusser\typesense\services\Indexer;
 use reusser\typesense\services\Indexes;
+use reusser\typesense\services\RuleStore;
 use reusser\typesense\services\Search;
 use reusser\typesense\services\Sync;
 use reusser\typesense\utilities\TypesenseUtility;
@@ -29,6 +34,7 @@ use yii\base\Event;
  * @property-read Indexes $indexes
  * @property-read Analytics $analytics
  * @property-read Indexer $indexer
+ * @property-read RuleStore $ruleStore
  * @property-read Sync $sync
  * @property-read Search $search
  *
@@ -36,9 +42,13 @@ use yii\base\Event;
  */
 class Plugin extends BasePlugin
 {
-    public string $schemaVersion = '1.2.0';
+    public string $schemaVersion = '1.3.0';
 
     public bool $hasCpSettings = false;
+
+    public bool $hasCpSection = true;
+
+    public const PERMISSION_RULES = 'typesense-manageRules';
 
     public static function config(): array
     {
@@ -46,6 +56,7 @@ class Plugin extends BasePlugin
             'components' => [
                 'indexes' => Indexes::class,
                 'analytics' => Analytics::class,
+                'ruleStore' => RuleStore::class,
                 'sync' => Sync::class,
                 'search' => Search::class,
                 'indexer' => function () {
@@ -73,6 +84,21 @@ class Plugin extends BasePlugin
         $this->_registerVariable();
         $this->_registerUtility();
         $this->_registerGc();
+        $this->_registerCp();
+    }
+
+    public function getCpNavItem(): ?array
+    {
+        $user = Craft::$app->getUser();
+        if (!$user->checkPermission(self::PERMISSION_RULES)) {
+            return null;
+        }
+
+        $item = parent::getCpNavItem();
+        $item['label'] = Craft::t('app', 'Search rules');
+        $item['icon'] = 'magnifying-glass';
+
+        return $item;
     }
 
     protected function createSettingsModel(): ?Model
@@ -93,6 +119,33 @@ class Plugin extends BasePlugin
             Elements::class,
             Elements::EVENT_AFTER_BULK_OP,
             fn (BulkOpEvent $event) => $this->sync->onBulkOpFinished($event->key),
+        );
+    }
+
+    private function _registerCp(): void
+    {
+        Event::on(
+            UserPermissions::class,
+            UserPermissions::EVENT_REGISTER_PERMISSIONS,
+            function (RegisterUserPermissionsEvent $event) {
+                $event->permissions[] = [
+                    'heading' => 'Typesense',
+                    'permissions' => [
+                        self::PERMISSION_RULES => ['label' => 'Manage search synonyms and pins'],
+                    ],
+                ];
+            },
+        );
+
+        Event::on(
+            UrlManager::class,
+            UrlManager::EVENT_REGISTER_CP_URL_RULES,
+            function (RegisterUrlRulesEvent $event) {
+                $event->rules['typesense'] = 'typesense/rules/index';
+                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>'] = 'typesense/rules/index';
+                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin>/new'] = 'typesense/rules/edit';
+                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin>/<id:\d+>'] = 'typesense/rules/edit';
+            },
         );
     }
 

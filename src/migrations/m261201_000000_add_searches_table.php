@@ -11,7 +11,9 @@ class m261201_000000_add_searches_table extends Migration
 {
     public function safeUp(): bool
     {
-        return (new Install)->safeUp();
+        (new Install)->createSearchesTable();
+
+        return true;
     }
 
     public function safeDown(): bool

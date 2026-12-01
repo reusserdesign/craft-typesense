@@ -103,3 +103,16 @@ it('lists facet fields', function () {
 
     expect($def->facetFields())->toBe(['section', 'siteId']);
 });
+
+it('adds CP-edited rules to the config rules', function () {
+    $def = IndexDefinition::fromConfig('content', validConfig([
+        'synonyms' => [['umc', 'methodist']],
+        'pins' => ['give' => [1], 'easter' => [2]],
+    ]));
+
+    $rules = $def->rules([1], ['synonyms' => ['jobs' => ['careers']], 'pins' => ['easter' => ['pin' => [9], 'hide' => []]]]);
+
+    expect(array_values($rules['synonyms']))->toBe([['synonyms' => ['umc', 'methodist']], ['root' => 'jobs', 'synonyms' => ['careers']]])
+        ->and($rules['overrides']['cfg-pin-easter']['includes'])->toBe([['id' => '9-1', 'position' => 1]])
+        ->and($rules['overrides'])->toHaveKey('cfg-pin-give');
+});

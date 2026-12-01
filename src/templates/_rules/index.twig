@@ -1,0 +1,86 @@
+{% extends '_layouts/cp' %}
+{% set title = 'Search rules' %}
+{% set selectedSubnavItem = def.handle %}
+
+{% block actionButton %}
+    <div class="flex">
+        <a class="btn" href="{{ cpUrl("typesense/#{def.handle}/synonym/new") }}">New synonym</a>
+        <a class="btn submit add icon" href="{{ cpUrl("typesense/#{def.handle}/pin/new") }}">New pin</a>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if indexes|length > 1 %}
+        <nav class="flex" style="margin-bottom: 24px;">
+            {% for handle, index in indexes %}
+                <a class="btn{{ handle == def.handle ? ' active' }}" href="{{ cpUrl("typesense/#{handle}") }}">{{ handle }}</a>
+            {% endfor %}
+        </nav>
+    {% endif %}
+
+    <h2>Synonyms</h2>
+    <p class="light">Words that mean the same thing. A search for one also finds the others. A one-way synonym only widens searches for its root word.</p>
+    {% if synonyms is empty and configSynonyms is empty %}
+        <p>No synonyms yet.</p>
+    {% else %}
+        <table class="data fullwidth">
+            <thead><tr><th>Words</th><th>Type</th><th></th></tr></thead>
+            <tbody>
+                {% for row in synonyms %}
+                    <tr>
+                        <th><a href="{{ cpUrl("typesense/#{def.handle}/synonym/#{row.id}") }}">{{ row.query ? row.query ~ ' → ' }}{{ row.words|join(', ') }}</a></th>
+                        <td>{{ row.query ? 'One-way' : 'All ways' }}</td>
+                        <td class="thin">{{ _self.delete(row.id) }}</td>
+                    </tr>
+                {% endfor %}
+                {% for root, words in configSynonyms %}
+                    <tr>
+                        <th>{{ root is not integer ? root ~ ' → ' }}{{ words|join(', ') }}</th>
+                        <td>{{ root is integer ? 'All ways' : 'One-way' }}</td>
+                        <td class="thin light">In config</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <hr>
+    <h2>Pins</h2>
+    <p class="light">For an exact search, show chosen entries first, in order, or hide entries from the results.</p>
+    {% if pins is empty and configPins is empty %}
+        <p>No pins yet.</p>
+    {% else %}
+        <table class="data fullwidth">
+            <thead><tr><th>Search</th><th>Pinned</th><th>Hidden</th><th></th></tr></thead>
+            <tbody>
+                {% for row in pins %}
+                    <tr>
+                        <th><a href="{{ cpUrl("typesense/#{def.handle}/pin/#{row.id}") }}">{{ row.query }}</a></th>
+                        <td>{{ row.pinIds|length }}</td>
+                        <td>{{ row.hideIds|length }}</td>
+                        <td class="thin">{{ _self.delete(row.id) }}</td>
+                    </tr>
+                {% endfor %}
+                {% for query, ids in configPins %}
+                    <tr>
+                        <th>{{ query }}</th>
+                        <td>{{ (ids.pin ?? ids)|length }}</td>
+                        <td>{{ (ids.hide ?? [])|length }}</td>
+                        <td class="thin light">In config</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <p class="light" style="margin-top: 24px;">Changes apply to search right away. Utilities → Typesense lists searches that found nothing.</p>
+{% endblock %}
+
+{% macro delete(id) %}
+    <form method="post" onsubmit="return confirm('Delete this rule?')">
+        {{ csrfInput() }}
+        {{ actionInput('typesense/rules/delete') }}
+        {{ hiddenInput('id', id) }}
+        <button type="submit" class="delete icon" title="Delete" aria-label="Delete"></button>
+    </form>
+{% endmacro %}

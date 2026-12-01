@@ -56,10 +56,18 @@
                         <p class="light">None.</p>
                     {% else %}
                         <table class="data fullwidth">
-                            <thead><tr><th>Query</th><th>Searches</th><th>Results</th></tr></thead>
+                            <thead><tr><th>Query</th><th>Searches</th><th>Results</th>{% if canEditRules %}<th></th>{% endif %}</tr></thead>
                             <tbody>
                                 {% for row in table.rows %}
-                                    <tr><td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td></tr>
+                                    <tr>
+                                        <td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
+                                        {% if canEditRules %}
+                                            <td class="thin nowrap">
+                                                <a href="{{ cpUrl("typesense/#{row.indexHandle}/synonym/new", { query: row.query }) }}">Synonym</a> ·
+                                                <a href="{{ cpUrl("typesense/#{row.indexHandle}/pin/new", { query: row.query }) }}">Pin</a>
+                                            </td>
+                                        {% endif %}
+                                    </tr>
                                 {% endfor %}
                             </tbody>
                         </table>

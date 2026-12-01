@@ -8,10 +8,28 @@ class Install extends Migration
 {
     public const SEARCHES = '{{%typesense_searches}}';
 
+    public const RULES = '{{%typesense_rules}}';
+
     public function safeUp(): bool
     {
+        $this->createSearchesTable();
+        $this->createRulesTable();
+
+        return true;
+    }
+
+    public function safeDown(): bool
+    {
+        $this->dropTableIfExists(self::RULES);
+        $this->dropTableIfExists(self::SEARCHES);
+
+        return true;
+    }
+
+    public function createSearchesTable(): void
+    {
         if ($this->db->tableExists(self::SEARCHES)) {
-            return true;
+            return;
         }
 
         $this->createTable(self::SEARCHES, [
@@ -25,14 +43,29 @@ class Install extends Migration
         $this->createIndex(null, self::SEARCHES, ['dateCreated', 'indexHandle']);
         $this->createIndex(null, self::SEARCHES, ['query']);
         $this->addForeignKey(null, self::SEARCHES, ['siteId'], '{{%sites}}', ['id'], 'CASCADE');
-
-        return true;
     }
 
-    public function safeDown(): bool
+    /**
+     * Synonyms and pins edited in the CP. Content, not project config, so editors can change them on production.
+     */
+    public function createRulesTable(): void
     {
-        $this->dropTableIfExists(self::SEARCHES);
+        if ($this->db->tableExists(self::RULES)) {
+            return;
+        }
 
-        return true;
+        $this->createTable(self::RULES, [
+            'id' => $this->primaryKey(),
+            'indexHandle' => $this->string(64)->notNull(),
+            'type' => $this->string(16)->notNull(),
+            'query' => $this->string(100),
+            'words' => $this->json(),
+            'pinIds' => $this->json(),
+            'hideIds' => $this->json(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, self::RULES, ['indexHandle', 'type']);
     }
 }

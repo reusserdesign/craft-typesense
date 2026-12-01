@@ -57,6 +57,7 @@ class TypesenseUtility extends Utility
             'topSearches' => $topSearches,
             'zeroSearches' => $zeroSearches,
             'analytics' => $plugin->getSettings()->analytics,
+            'canEditRules' => Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_RULES),
         ]);
     }
 }
