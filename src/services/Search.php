@@ -9,6 +9,7 @@ use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\models\SearchResult;
 use reusser\typesense\Plugin;
 use reusser\typesense\support\FacetedQuery;
+use reusser\typesense\support\Paging;
 use reusser\typesense\support\RequestFilters;
 use reusser\typesense\support\SearchParams;
 use RuntimeException;
@@ -26,7 +27,13 @@ class Search extends Component
         $params = SearchParams::build($def, $query, $options);
 
         try {
-            $response = $this->_engine()->search($this->_collection($def), $params);
+            $chunks = Paging::split($params);
+            $response = count($chunks) === 1
+                ? $this->_engine()->search($this->_collection($def), $params)
+                : Paging::merge($this->_engine()->multiSearch($this->_collection($def), $chunks));
+            if (isset($response['error'])) {
+                $response = $this->_failed(new RuntimeException((string) $response['error']));
+            }
         } catch (Throwable $e) {
             $response = $this->_failed($e);
         }
@@ -48,8 +55,11 @@ class Search extends Component
         $searches = FacetedQuery::searches($def, $query, $options);
 
         try {
-            $responses = $this->_engine()->multiSearch($this->_collection($def), $searches);
-            $response = FacetedQuery::merge($responses, $options);
+            // The main search may be several chunks; the facet count searches follow them
+            $chunks = Paging::split($searches[0]);
+            $responses = $this->_engine()->multiSearch($this->_collection($def), array_merge($chunks, array_slice($searches, 1)));
+            $main = Paging::merge(array_slice($responses, 0, count($chunks)));
+            $response = FacetedQuery::merge(array_merge([$main], array_slice($responses, count($chunks))), $options);
             if (isset($response['error'])) {
                 $response = $this->_failed(new RuntimeException((string) $response['error']));
             }

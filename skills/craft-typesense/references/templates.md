@@ -10,9 +10,9 @@ Template code from umc1125. Rename the index (`content`), sections and translati
 {% set languageFilter = craft.app.request.getParam('lang') %}
 
 {% if keywords %}
-    {# Typesense ranks the top 250 matches; Craft paginates and renders them. Each facet's counts ignore its own filter #}
+    {# Typesense ranks the top 1,000 matches; Craft paginates and renders them. Each facet's counts ignore its own filter #}
     {% set typesense = craft.typesense.facetedSearch('content', keywords, {
-        perPage : 250,
+        perPage : 1000,
         facets : ['section', 'language'],
         filters : craft.typesense.requestFilters('content', { section : 'section', lang : 'language' }),
     }) %}
@@ -92,7 +92,7 @@ Keep whatever HTML the existing JS expects.
 ```twig
 {% set keywordIds = null %}
 {% if searchKeywords %}
-    {% set typesense = craft.typesense.search('content', searchKeywords, { perPage : 250, filters : { section : 'blogPostings' } }) %}
+    {% set typesense = craft.typesense.search('content', searchKeywords, { perPage : 1000, filters : { section : 'blogPostings', year : searchYearNumber } }) %}
     {% set keywordIds = typesense.error is null ? (typesense.ids ?: [0]) : null %}
 {% endif %}
 
@@ -104,4 +104,4 @@ Keep whatever HTML the existing JS expects.
     .postDate(searchYear) %}
 ```
 
-Year and category filters stay as Craft criteria on top of the Typesense ids, so the existing filter bar keeps working unchanged.
+Pass year and category to Typesense as filters too, not only as Craft criteria; otherwise they only narrow the top 1,000 matches. Keep the Craft criteria as well, for the fallback.

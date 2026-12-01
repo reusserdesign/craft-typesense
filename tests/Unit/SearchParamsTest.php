@@ -23,8 +23,10 @@ it('builds default params', function () {
         'query_by' => 'title,summary',
         'page' => 1,
         'per_page' => 20,
-        'highlight_full_fields' => 'title,summary',
-    ])->and($params)->not->toHaveKey('filter_by');
+        'include_fields' => 'elementId',
+        'highlight_fields' => 'title,summary',
+    ])->and($params)->not->toHaveKey('filter_by')
+        ->and($params)->not->toHaveKey('highlight_full_fields');
 });
 
 it('uses wildcard for blank query', function () {
@@ -54,7 +56,7 @@ it('maps options', function () {
 it('clamps paging', function () {
     $params = SearchParams::build(searchDef(), 'x', ['page' => -2, 'perPage' => 9999]);
 
-    expect($params['page'])->toBe(1)->and($params['per_page'])->toBe(250);
+    expect($params['page'])->toBe(1)->and($params['per_page'])->toBe(SearchParams::MAX_RESULTS);
 });
 
 it('passes raw typesense params through last', function () {

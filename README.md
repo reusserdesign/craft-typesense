@@ -164,7 +164,7 @@ Status changes that happen without a save (future post dates, expiry dates) aren
 To keep `{% paginate %}`, eager loading and existing cards, pass Typesense's ranked ids into a Craft query:
 
 ```twig
-{% set ts = craft.typesense.search('content', keywords, { perPage: 250, filters: { section: 'news' } }) %}
+{% set ts = craft.typesense.search('content', keywords, { perPage: 1000, filters: { section: 'news', year: year } }) %}
 {% set query = craft.entries.id(ts.ids ?: [0]).fixedOrder() %}
 {% if ts.error %}{% set query = craft.entries.section('news').search(keywords) %}{% endif %}
 ```

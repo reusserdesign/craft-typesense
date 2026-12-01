@@ -6,7 +6,8 @@ use reusser\typesense\models\IndexDefinition;
 
 final class SearchParams
 {
-    public const MAX_PER_PAGE = 250;
+    /** Largest page; anything over 250 is fetched in chunks (see Paging). */
+    public const MAX_RESULTS = 1000;
 
     /**
      * @param  array{filters?: array<string, mixed>, facets?: string[], page?: int, perPage?: int, sort?: string, siteId?: int, params?: array<string, mixed>}  $options
@@ -26,8 +27,11 @@ final class SearchParams
             'q' => $query === '' ? '*' : $query,
             'query_by' => $queryBy,
             'page' => max(1, (int) ($options['page'] ?? 1)),
-            'per_page' => min(self::MAX_PER_PAGE, max(1, (int) ($options['perPage'] ?? 20))),
-            'highlight_full_fields' => $queryBy,
+            'per_page' => min(self::MAX_RESULTS, max(1, (int) ($options['perPage'] ?? 20))),
+            // Results load from Craft by id, so only elementId and snippets come back. Returning whole documents
+            // (and highlight_full_fields) meant megabytes of body text per search.
+            'include_fields' => 'elementId',
+            'highlight_fields' => $queryBy,
         ];
 
         $filterBy = FilterBuilder::build($filters);

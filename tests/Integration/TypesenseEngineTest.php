@@ -5,6 +5,7 @@ use reusser\typesense\engines\TypesenseEngine;
 use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\services\Indexer;
 use reusser\typesense\support\FacetedQuery;
+use reusser\typesense\support\Paging;
 use reusser\typesense\support\SearchParams;
 
 /**
@@ -114,11 +115,34 @@ it('applies synonyms and site-scoped pins', function () {
     $this->indexer->rebuild($def, $docs, rules: $def->rules([1, 2]));
     $alias = $this->indexer->collectionName($def);
     $ids = fn (string $q, int $site) => array_map(
-        fn ($h) => $h['document']['id'],
+        fn ($h) => $h['document']['elementId'],
         $this->engine->search($alias, SearchParams::build($def, $q, ['siteId' => $site]))['hits'],
     );
 
-    expect($ids('jobs', 1))->toBe(['1-1'])
-        ->and($ids('give', 1))->toBe(['3-1'])
-        ->and($ids('Give', 2))->toBe(['3-2']);
+    // Site 2 has the same element ids, so a hit from the wrong site would still show up as 3; check found too
+    expect($ids('jobs', 1))->toBe([1])
+        ->and($ids('give', 1))->toBe([3])
+        ->and($ids('Give', 2))->toBe([3])
+        ->and($this->engine->search($alias, SearchParams::build($def, 'give', ['siteId' => 2]))['found'])->toBe(1);
+});
+
+it('pages past 250 hits with chunked multi-search', function () {
+    $docs = [];
+    for ($i = 1; $i <= 600; $i++) {
+        $docs[] = ['id' => "$i-1", 'elementId' => $i, 'siteId' => 1, 'title' => "Prayer $i", 'year' => 2024];
+    }
+    $this->indexer = new Indexer($this->engine, $this->prefix);
+    $this->indexer->rebuild($this->def, $docs);
+
+    $params = SearchParams::build($this->def, 'prayer', ['perPage' => 600, 'facets' => ['year']]);
+    $chunks = Paging::split($params);
+    $res = Paging::merge($this->engine->multiSearch($this->indexer->collectionName($this->def), $chunks));
+    $ids = array_map(fn ($h) => $h['document']['elementId'], $res['hits']);
+
+    expect($chunks)->toHaveCount(3)
+        ->and($ids)->toHaveCount(600)
+        ->and(array_unique($ids))->toHaveCount(600)
+        ->and($res['hits'][0])->toHaveKey('highlight')
+        ->and($res['hits'][0]['document'])->toBe(['elementId' => $ids[0]])
+        ->and($res['facet_counts'][0]['counts'][0]['count'])->toBe(600);
 });

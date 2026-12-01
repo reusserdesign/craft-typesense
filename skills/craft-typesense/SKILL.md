@@ -56,6 +56,7 @@ What to change per site:
 - **`transformer`**: returns the document, or `false` to skip the element. Use `ElementText::keywords($entry, ['summary'])` for body text: it walks matrix and CKEditor fields and skips relation fields and SEOmatic fields. Those were the source of junk snippets like "Media (Root)". Cap long text (`mb_substr(…, 0, 60000)`).
 - **`schema`**: every field the transformer returns. Mark fields you filter on `facet`, fields you sort on `sort`, and display-only fields `index: false`. The plugin adds `elementId` and `siteId` itself.
 - **`$sectionPriority`**: a tie-breaker between equally relevant matches (pages and articles ahead of people). Ask the client or content strategist if it isn't obvious.
+- **Folded-in text**: when a parent's document includes child entries' text (umc1125's worship sections), that loop lives in the transformer. `ElementText` skips relation fields, so it won't pick the text up on its own.
 - **`dependents`**: when saving element A changes document B (a fragment's text lives in its parent), return B so it gets re-synced. When folding in children, only include live ones from the same site. Otherwise disabled content leaks into the parent's text.
 - **`synonyms` / `pins`**: start small and base them on real queries (see Analytics). Check a group's effect before keeping it: compare `found` with `enable_synonyms=false`. On umc1125, adding "give" and "offering" took "donate" from 63 to 1,697 results, so that group became one-way.
 - **`queue`**: set to `false` locally so edits show up right away, and `true` elsewhere.
@@ -84,7 +85,7 @@ For a language field: use the editor's value first, then `Language::detectScript
 
 `references/templates.md` has the code for each piece:
 
-- **Search page**: fetch up to 250 ranked ids with facets, then `craft.entries.id(ids ?: [0]).fixedOrder()` and paginate as before. Pass `[0]` for an empty list, because an empty `id()` returns everything.
+- **Search page**: fetch up to 1,000 ranked ids with facets (`perPage` over 250 is split into chunks in one request), then `craft.entries.id(ids ?: [0]).fixedOrder()` and paginate as before. Pass `[0]` for an empty list, because an empty `id()` returns everything.
 - **Fallback**: if `typesense.error` isn't null, use the old Craft `.search()` query. Search keeps working while Typesense is down.
 - **Snippets**: use `typesense.safeHighlight(id, field)`, never `highlight()|raw`. It escapes everything and lets through only bare `<mark>` tags. `striptags('<mark>')|raw` is an XSS hole.
 - **Filter pills** (content type, language): use `craft.typesense.facetedSearch()` with `craft.typesense.requestFilters()`. Each row's counts ignore that row's own filter, so every option stays visible, in one request. Use the `typesense/filters` partial, or the site's own markup. Give each row a visible label, and make the rows look different, or people can't tell which one they're clicking.
