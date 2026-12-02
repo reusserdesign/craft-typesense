@@ -159,3 +159,38 @@ it('exports every document id', function () {
 
     expect($ids)->toBe(['1-1', '2-1', '3-1']);
 });
+
+it('adds rules to a collection built without synonym or curation sets', function () {
+    $def = IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string']]],
+        'synonyms' => [['jobs', 'careers']],
+        'pins' => ['give' => [3]],
+    ]);
+    $this->def = $def;
+    $alias = $this->indexer->collectionName($def);
+
+    // As an older plugin version (or Typesense 29, before an upgrade) left it: plain collection, no sets
+    $legacy = $alias . '_legacy';
+    (new ReflectionProperty($this->engine, 'client'))->getValue($this->engine)->collections->create($def->schema($legacy));
+    $this->engine->upsertAlias($alias, $legacy);
+    $this->engine->import($legacy, [
+        ['id' => '1-1', 'elementId' => 1, 'siteId' => 1, 'title' => 'Careers'],
+        ['id' => '2-1', 'elementId' => 2, 'siteId' => 1, 'title' => 'Give online'],
+        ['id' => '3-1', 'elementId' => 3, 'siteId' => 1, 'title' => 'Stewardship'],
+    ]);
+
+    $this->indexer->syncRules($def, $def->rules([1]));
+    $this->indexer->syncRules($def, $def->rules([1])); // idempotent
+
+    $ids = fn (string $q) => array_map(
+        fn ($h) => $h['document']['elementId'],
+        $this->engine->search($alias, SearchParams::build($def, $q, ['siteId' => 1]))['hits'],
+    );
+
+    expect($ids('jobs'))->toBe([1])
+        ->and($ids('give')[0])->toBe(3)
+        ->and($this->engine->rules($alias, 'synonyms'))->toHaveCount(1);
+});
