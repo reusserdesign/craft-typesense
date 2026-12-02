@@ -32,12 +32,12 @@ class Analytics extends Component
     }
 
     /**
-     * @return array<int, array{indexHandle: string, query: string, searches: int, found: int}>
+     * @return array<int, array{indexHandle: string, query: string, searches: int, found: int, days: int}>
      */
     public function top(int $days = 30, int $limit = 25, bool $zeroOnly = false, ?string $indexHandle = null, ?int $siteId = null): array
     {
         $query = (new Query)
-            ->select(['indexHandle', 'query', 'searches' => 'COUNT(*)', 'found' => 'MAX([[found]])'])
+            ->select(['indexHandle', 'query', 'searches' => 'COUNT(*)', 'found' => 'MAX([[found]])', 'days' => 'COUNT(DISTINCT DATE([[dateCreated]]))'])
             ->from(Install::SEARCHES)
             ->where(['>=', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))])
             ->andFilterWhere(['indexHandle' => $indexHandle, 'siteId' => $siteId])
@@ -54,6 +54,7 @@ class Analytics extends Component
             'query' => (string) $row['query'],
             'searches' => (int) $row['searches'],
             'found' => (int) $row['found'],
+            'days' => (int) $row['days'],
         ], $query->all());
     }
 

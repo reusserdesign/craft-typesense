@@ -3,29 +3,56 @@
 namespace reusser\typesense\support;
 
 /**
- * Suggested searches from analytics: searched at least twice, found something, not too short.
- * Topped up from a fixed list so a new site still shows suggestions.
+ * Suggested searches from analytics. These end up on every page, so anything a visitor could push in
+ * (by replaying a beacon) or that could be personal is filtered out:
+ * - searched on several different days, so a burst of replays doesn't count
+ * - found something, 3–40 characters, no emails, links, domains or long digit runs
+ * The caller also checks every word appears in an indexed title (see TypesenseVariable::popularSearches()).
  */
 final class PopularSearches
 {
+    public const MIN_DAYS = 3;
+
+    public const MAX_LENGTH = 40;
+
     /**
-     * @param  array<int, array{query: string, searches: int, found: int}>  $rows  most searched first
-     * @param  string[]  $fallback
+     * @param  array<int, array{query: string, searches: int, found: int, days?: int}>  $rows  most searched first
      * @return string[]
      */
-    public static function pick(array $rows, int $limit, array $fallback = []): array
+    public static function candidates(array $rows): array
     {
-        $picked = [];
+        $queries = [];
         foreach ($rows as $row) {
-            if ($row['found'] > 0 && $row['searches'] >= 2 && mb_strlen($row['query']) >= 3) {
-                $picked[mb_strtolower($row['query'])] = $row['query'];
+            $query = $row['query'];
+            if ($row['found'] > 0 && ($row['days'] ?? 0) >= self::MIN_DAYS && self::_looksSafe($query)) {
+                $queries[] = $query;
             }
         }
 
-        foreach ($fallback as $term) {
+        return $queries;
+    }
+
+    /**
+     * @param  string[]  $queries  vetted, most searched first
+     * @param  string[]  $fallback
+     * @return string[]
+     */
+    public static function pick(array $queries, int $limit, array $fallback = []): array
+    {
+        $picked = [];
+        foreach (array_merge($queries, $fallback) as $term) {
             $picked[mb_strtolower($term)] ??= $term;
         }
 
         return array_slice(array_values($picked), 0, $limit);
+    }
+
+    private static function _looksSafe(string $query): bool
+    {
+        $length = mb_strlen($query);
+
+        return $length >= 3
+            && $length <= self::MAX_LENGTH
+            && !preg_match('/@|https?:|www\.|\.[a-z]{2,}\b|\d{5,}/iu', $query);
     }
 }

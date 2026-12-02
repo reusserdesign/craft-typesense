@@ -65,8 +65,8 @@ class TypesenseVariable
     }
 
     /**
-     * Searches people often make on the current site that find something, for "Try searching for" links.
-     * Tops up from $fallback while there's little data.
+     * Searches people often make on the current site, for "Try searching for" links. They show on every page, so
+     * only vetted ones (see PopularSearches) whose every word appears in an indexed title. Tops up from $fallback.
      *
      * @param  string[]  $fallback
      * @return string[]
@@ -74,16 +74,55 @@ class TypesenseVariable
     public function popularSearches(string $index, int $limit = 4, array $fallback = [], int $days = 30): array
     {
         $plugin = Plugin::getInstance();
-        $siteId = (int) Craft::$app->getSites()->getCurrentSite()->id;
-        // Usually rendered on every page (a search modal), so cache the query for an hour
-        $rows = $plugin->getSettings()->analytics
-            ? Craft::$app->getCache()->getOrSet(
-                "typesense.popular.$index.$siteId.$days",
-                fn () => $plugin->analytics->top($days, 50, indexHandle: $index, siteId: $siteId),
-                3600,
-            )
-            : [];
+        if (!$plugin->getSettings()->analytics) {
+            return PopularSearches::pick([], $limit, $fallback);
+        }
 
-        return PopularSearches::pick($rows, $limit, $fallback);
+        $siteId = (int) Craft::$app->getSites()->getCurrentSite()->id;
+
+        // Usually rendered on every page (a search modal), so cache for an hour
+        $queries = Craft::$app->getCache()->getOrSet(
+            "typesense.popular.$index.$siteId.$days.$limit",
+            fn () => $this->_vetted($index, $siteId, PopularSearches::candidates(
+                $plugin->analytics->top($days, 50, indexHandle: $index, siteId: $siteId),
+            ), $limit),
+            3600,
+        );
+
+        return PopularSearches::pick($queries, $limit, $fallback);
+    }
+
+    /**
+     * Keeps queries whose every word is in some title on this site: no typos, no dropped words, no prefixes.
+     *
+     * @param  string[]  $queries
+     * @return string[]
+     */
+    private function _vetted(string $index, int $siteId, array $queries, int $limit): array
+    {
+        $search = Plugin::getInstance()->search;
+        $titleField = Plugin::getInstance()->indexes->get($index)->queryBy[0] ?? 'title';
+        $vetted = [];
+
+        foreach ($queries as $query) {
+            $result = $search->search($index, $query, ['perPage' => 1, 'siteId' => $siteId, 'params' => [
+                'query_by' => $titleField,
+                'query_by_weights' => '1',
+                'highlight_fields' => $titleField,
+                'num_typos' => 0,
+                'typo_tokens_threshold' => 0,
+                'drop_tokens_threshold' => 0,
+                'prefix' => false,
+            ]]);
+
+            if ($result->error === null && $result->total > 0) {
+                $vetted[] = $query;
+                if (count($vetted) >= $limit) {
+                    break;
+                }
+            }
+        }
+
+        return $vetted;
     }
 }
