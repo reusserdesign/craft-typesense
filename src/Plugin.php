@@ -50,6 +50,9 @@ class Plugin extends BasePlugin
 
     public const PERMISSION_RULES = 'typesense-manageRules';
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function config(): array
     {
         return [
@@ -87,6 +90,9 @@ class Plugin extends BasePlugin
         $this->_registerCp();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getCpNavItem(): ?array
     {
         $user = Craft::$app->getUser();

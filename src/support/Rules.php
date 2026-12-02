@@ -13,7 +13,7 @@ final class Rules
     public const PREFIX = 'cfg-';
 
     /**
-     * @param  array<int|string, string[]>  $config  a list of words that all mean the same, or root => words it also matches
+     * @param  array<int|string, mixed>  $config  from config, so checked here: a list of words that all mean the same, or root => words it also matches
      * @return array<string, array<string, mixed>>
      */
     public static function synonyms(array $config): array

@@ -60,6 +60,9 @@ class Settings extends Model
         return is_string($prefix) && !str_starts_with($prefix, '$') ? $prefix : '';
     }
 
+    /**
+     * @return array<int, mixed>
+     */
     protected function defineRules(): array
     {
         return [

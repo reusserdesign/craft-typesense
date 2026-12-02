@@ -45,6 +45,9 @@ class RulesController extends Controller
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>|null  $rule  the submitted rule after a failed save
+     */
     public function actionEdit(string $index, string $type, ?int $id = null, ?array $rule = null): Response
     {
         $def = $this->_index($index);
