@@ -2,10 +2,14 @@
 
 namespace reusser\typesense\console\controllers;
 
+use Craft;
 use craft\console\Controller;
+use craft\helpers\DateTimeHelper;
+use DateTime;
 use craft\helpers\Console;
 use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\Plugin;
+use reusser\typesense\support\SweepWindow;
 use Throwable;
 use yii\console\ExitCode;
 
@@ -14,6 +18,8 @@ use yii\console\ExitCode;
  */
 class IndexController extends Controller
 {
+    private const SWEEP_KEY = 'typesense.sweep.lastRun';
+
     /** @var string|null Limit to one index handle. */
     public ?string $index = null;
 
@@ -47,6 +53,32 @@ class IndexController extends Controller
             $count = Plugin::getInstance()->sync->rebuild($def);
             $this->stdout("  $def->handle: $count documents\n", Console::FG_GREEN);
         });
+    }
+
+    /**
+     * Re-syncs entries that went live or expired since the last run. Schedule it every 15 minutes.
+     */
+    public function actionSweep(): int
+    {
+        $cache = Craft::$app->getCache();
+        $now = time();
+        $start = SweepWindow::start(($last = $cache->get(self::SWEEP_KEY)) === false ? null : (int) $last, $now);
+
+        try {
+            $count = Plugin::getInstance()->sync->sweep(
+                DateTimeHelper::toDateTime($start) ?: new DateTime('@' . $start),
+                DateTimeHelper::toDateTime($now) ?: new DateTime('@' . $now),
+            );
+        } catch (Throwable $e) {
+            $this->stderr($e->getMessage() . "\n", Console::FG_RED);
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+
+        $cache->set(self::SWEEP_KEY, $now, 0);
+        $this->stdout("  $count entries re-synced\n", Console::FG_GREEN);
+
+        return ExitCode::OK;
     }
 
     /**

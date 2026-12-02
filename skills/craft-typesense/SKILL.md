@@ -1,6 +1,6 @@
 ---
 name: craft-typesense
-description: Add Typesense site search to a Craft CMS 5 site with the reusser/craft-typesense plugin. Covers local Typesense through Butler, installing the plugin, writing config/typesense.php (index, transformer, schema, ranking), replacing the search page, search-modal suggestions and listing keyword search, content-type and language filter pills, falling back to Craft search, Blitz, and production setup with a nightly rebuild. Use whenever someone wants better, faster or typo-tolerant search on a Craft site, says "add typesense", "set up typesense", "replace craft search", "search is slow or bad", wants faceted or filterable search results, or is debugging ranking, missing results, odd snippets or stale results in an existing craft-typesense setup — even if they don't name the plugin.
+description: Add Typesense site search to a Craft CMS 5 site with the reusser/craft-typesense plugin. Covers local Typesense through Butler, installing the plugin, writing config/typesense.php (index, transformer, schema, ranking), replacing the search page, search-modal suggestions and listing keyword search, content-type and language filter pills, falling back to Craft search, Blitz, and production setup with a scheduled sweep. Use whenever someone wants better, faster or typo-tolerant search on a Craft site, says "add typesense", "set up typesense", "replace craft search", "search is slow or bad", wants faceted or filterable search results, or is debugging ranking, missing results, odd snippets or stale results in an existing craft-typesense setup — even if they don't name the plugin.
 ---
 
 # Typesense on a Craft site
@@ -111,7 +111,7 @@ For a language field: use the editor's value first, then `Language::detectScript
 - Point `TYPESENSE_*` at the production cluster, with a different `TYPESENSE_INDEX_PREFIX` for each environment.
 - After deploying: `php craft plugin/install typesense` (or apply project config), then `php craft typesense/index/rebuild`.
 - Make sure a queue runner is running.
-- Schedule `php craft typesense/index/rebuild --queue` nightly. No save event fires when an entry goes live or expires on its date, so without the rebuild those entries go stale.
+- Schedule `php craft typesense/index/sweep` every 15 minutes. No save event fires when an entry goes live or expires on its date; the sweep re-syncs just those entries. Add a weekly `php craft typesense/index/rebuild --queue` as a safety net.
 - Utilities → Typesense in the CP shows document counts and has rebuild buttons.
 
 ## Troubleshooting

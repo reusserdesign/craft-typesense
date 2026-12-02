@@ -136,9 +136,10 @@ php craft typesense/index/rebuild [--index=content] [--queue]
 php craft typesense/index/import  [--index=content]   # upsert into the live collection, no swap
 php craft typesense/index/flush   [--index=content]
 php craft typesense/index/rules   [--index=content]   # push synonyms and pins without a rebuild
+php craft typesense/index/sweep                       # re-sync entries that went live or expired since the last run
 ```
 
-Status changes that happen without a save (future post dates, expiry dates) aren't caught by events. Schedule a nightly `rebuild` in production.
+No save event fires when an entry goes live on a future post date or reaches its expiry date. Schedule `sweep` every 15 minutes in production to catch those; it only touches entries whose dates passed since its last run (an hour back on the first run). A weekly `rebuild --queue` is still a good safety net.
 
 ## Twig
 

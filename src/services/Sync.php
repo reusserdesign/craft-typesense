@@ -5,6 +5,7 @@ namespace reusser\typesense\services;
 use Craft;
 use craft\base\Component;
 use craft\base\ElementInterface;
+use craft\elements\Entry;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Db;
 use craft\helpers\ElementHelper;
@@ -142,6 +143,45 @@ class Sync extends Component
                 yield $document;
             }
         }
+    }
+
+    /**
+     * Re-syncs entries that went live or expired between $since and $now. No save event fires for those,
+     * so without this they'd stay stale until the next rebuild.
+     *
+     * @return int  elements re-synced
+     */
+    public function sweep(DateTime $since, DateTime $now): int
+    {
+        $from = Db::prepareDateForDb($since);
+        $to = Db::prepareDateForDb($now);
+        $done = [];
+
+        foreach (Plugin::getInstance()->indexes->all() as $def) {
+            if (!is_a($def->elementType, Entry::class, true)) {
+                continue;
+            }
+
+            $ids = Entry::find()
+                ->siteId('*')
+                ->status(null)
+                ->unique()
+                ->andWhere(['or',
+                    ['and', ['>', 'entries.postDate', $from], ['<=', 'entries.postDate', $to]],
+                    ['and', ['>', 'entries.expiryDate', $from], ['<=', 'entries.expiryDate', $to]],
+                ])
+                ->ids();
+
+            foreach ($ids as $id) {
+                if (!isset($done[$id])) {
+                    $this->syncElement($def->elementType, (int) $id);
+                    $this->syncDependents($def->elementType, (int) $id);
+                    $done[$id] = true;
+                }
+            }
+        }
+
+        return count($done);
     }
 
     /**
