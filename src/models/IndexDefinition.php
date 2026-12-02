@@ -36,6 +36,7 @@ final class IndexDefinition
      * @param  array<int|string, string[]>  $synonyms
      * @param  array<string, mixed>  $pins
      * @param  array{fields: string[], model: string, alpha: float, minWords: int}|null  $semantic
+     * @param  array<string, string>  $redirects  exact query => URL
      */
     private function __construct(
         public readonly string $handle,
@@ -51,6 +52,7 @@ final class IndexDefinition
         public readonly array $synonyms = [],
         public readonly array $pins = [],
         public readonly ?array $semantic = null,
+        public readonly array $redirects = [],
     ) {}
 
     /**
@@ -103,6 +105,7 @@ final class IndexDefinition
             $config['synonyms'] ?? [],
             $config['pins'] ?? [],
             $semantic,
+            array_map('strval', $config['redirects'] ?? []),
         );
     }
 

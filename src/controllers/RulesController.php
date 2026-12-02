@@ -45,6 +45,8 @@ class RulesController extends Controller
             'indexes' => $indexes,
             'synonyms' => $store->all($def->handle, 'synonym'),
             'pins' => $store->all($def->handle, 'pin'),
+            'redirects' => $store->all($def->handle, 'redirect'),
+            'configRedirects' => $def->redirects,
             'configSynonyms' => $def->synonyms,
             'configPins' => $def->pins,
         ]);
@@ -62,7 +64,7 @@ class RulesController extends Controller
             $rule = $id ? Plugin::getInstance()->ruleStore->find($id) : [
                 'type' => $type,
                 // A pin needs the query itself; a synonym starts from it as its first word
-                'query' => $type === 'pin' ? $prefill : null,
+                'query' => $type !== 'synonym' ? $prefill : null,
                 'words' => $type === 'synonym' && $prefill !== '' ? [$prefill] : [],
                 'pinIds' => [],
                 'hideIds' => [],
@@ -135,7 +137,7 @@ class RulesController extends Controller
         $site = Cp::requestedSite() ?? Craft::$app->getSites()->getPrimarySite();
         $result = Plugin::getInstance()->search->search($def, $query, ['perPage' => 20, 'siteId' => (int) $site->id]);
         $rules = RuleRows::merge(
-            ['synonyms' => $def->synonyms, 'pins' => $def->pins],
+            ['synonyms' => $def->synonyms, 'pins' => $def->pins, 'redirects' => $def->redirects],
             Plugin::getInstance()->ruleStore->config($def->handle),
         );
 
@@ -143,6 +145,7 @@ class RulesController extends Controller
             'site' => $site,
             'result' => $result,
             'matched' => RuleRows::matching($rules, $query),
+            'redirect' => RuleRows::redirectFor($rules, $query),
         ];
     }
 

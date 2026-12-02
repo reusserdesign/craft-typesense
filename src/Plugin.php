@@ -149,8 +149,8 @@ class Plugin extends BasePlugin
             function (RegisterUrlRulesEvent $event) {
                 $event->rules['typesense'] = 'typesense/rules/index';
                 $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>'] = 'typesense/rules/index';
-                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin>/new'] = 'typesense/rules/edit';
-                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin>/<id:\d+>'] = 'typesense/rules/edit';
+                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/new'] = 'typesense/rules/edit';
+                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/<id:\d+>'] = 'typesense/rules/edit';
             },
         );
     }

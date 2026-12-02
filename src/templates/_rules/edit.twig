@@ -1,7 +1,7 @@
 {% extends '_layouts/cp' %}
 {% import '_includes/forms' as forms %}
 {% set isPin = rule.type == 'pin' %}
-{% set title = (rule.id ?? false ? 'Edit ' : 'New ') ~ (isPin ? 'pin' : 'synonym') %}
+{% set title = (rule.id ?? false ? 'Edit ' : 'New ') ~ rule.type %}
 {% set crumbs = [{ label: 'Search rules', url: cpUrl("typesense/#{def.handle}") }] %}
 {% set fullPageForm = true %}
 
@@ -11,7 +11,25 @@
     {{ hiddenInput('type', rule.type) }}
     {% if rule.id ?? false %}{{ hiddenInput('id', rule.id) }}{% endif %}
 
-    {% if isPin %}
+    {% if rule.type == 'redirect' %}
+        {{ forms.textField({
+            label: 'Search',
+            instructions: 'The exact search this applies to. Not case-sensitive.',
+            name: 'query',
+            value: rule.query,
+            errors: errors.query ?? null,
+            required: true,
+            autofocus: true,
+        }) }}
+        {{ forms.textField({
+            label: 'Go to',
+            instructions: 'A path on this site like /careers, or a full https:// URL. The search sends people straight there.',
+            name: 'words',
+            value: rule.words|first,
+            errors: errors.words ?? null,
+            required: true,
+        }) }}
+    {% elseif isPin %}
         {% if rule.query %}
             <p><a href="{{ cpUrl("typesense/#{def.handle}", { q: rule.query }) }}">Preview results for “{{ rule.query }}”</a></p>
         {% endif %}

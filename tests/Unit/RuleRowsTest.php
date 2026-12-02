@@ -56,3 +56,31 @@ it('finds the rules a query triggers', function () {
         ->and(RuleRows::matching($rules, 'umcor')['synonyms'])->toBe([])
         ->and(RuleRows::matching($rules, 'give')['pin'])->toBe(['pin' => [2], 'hide' => [3]]);
 });
+
+it('turns redirect rows into a query => url map', function () {
+    $config = RuleRows::toConfig([
+        ['type' => 'redirect', 'query' => ' Jobs ', 'words' => ['/careers']],
+    ]);
+
+    expect($config['redirects'])->toBe(['jobs' => '/careers']);
+});
+
+it('validates redirects need a query and a url', function () {
+    expect(RuleRows::validate(['type' => 'redirect', 'query' => '', 'words' => []]))->toHaveKeys(['query', 'words'])
+        ->and(RuleRows::validate(['type' => 'redirect', 'query' => 'jobs', 'words' => ['javascript:alert(1)']]))->toHaveKey('words')
+        ->and(RuleRows::validate(['type' => 'redirect', 'query' => 'jobs', 'words' => ['/careers']]))->toBe([])
+        ->and(RuleRows::validate(['type' => 'redirect', 'query' => 'jobs', 'words' => ['https://example.org/x']]))->toBe([]);
+});
+
+it('merges config and CP redirects with the CP winning', function () {
+    $merged = RuleRows::merge(['redirects' => ['Jobs' => '/a', 'give' => '/give']], ['redirects' => ['jobs' => '/b']]);
+
+    expect($merged['redirects'])->toBe(['jobs' => '/b', 'give' => '/give']);
+});
+
+it('finds the redirect for a query regardless of case and spacing', function () {
+    $rules = ['redirects' => ['jobs' => '/careers']];
+
+    expect(RuleRows::redirectFor($rules, '  JOBS '))->toBe('/careers')
+        ->and(RuleRows::redirectFor($rules, 'jobs near me'))->toBeNull();
+});

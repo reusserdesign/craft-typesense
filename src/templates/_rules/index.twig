@@ -5,6 +5,7 @@
 {% block actionButton %}
     <div class="flex">
         <a class="btn" href="{{ cpUrl("typesense/#{def.handle}/synonym/new") }}">New synonym</a>
+        <a class="btn" href="{{ cpUrl("typesense/#{def.handle}/redirect/new") }}">New redirect</a>
         <a class="btn submit add icon" href="{{ cpUrl("typesense/#{def.handle}/pin/new") }}">New pin</a>
     </div>
 {% endblock %}
@@ -33,8 +34,9 @@
                 {% for group in test.matched.synonyms %}
                     <br>Synonyms used: {{ group|join(', ') }}
                 {% endfor %}
+                {% if test.redirect %}<br>Redirects to {{ test.redirect }} on the site.{% endif %}
                 {% if pin %}<br>Pin for “{{ query }}”: {{ pin.pin|length }} shown first, {{ pin.hide|length }} hidden.{% endif %}
-                {% if test.matched.synonyms is empty and not pin %}<br><span class="light">No synonyms or pins apply.</span>{% endif %}
+                {% if test.matched.synonyms is empty and not pin and not test.redirect %}<br><span class="light">No synonyms, pins or redirects apply.</span>{% endif %}
             </p>
             {% if test.result.elements|length %}
                 <table class="data fullwidth">
@@ -105,6 +107,33 @@
                         <th>{{ query }}</th>
                         <td>{{ (ids.pin ?? ids)|length }}</td>
                         <td>{{ (ids.hide ?? [])|length }}</td>
+                        <td class="thin light">In config</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <hr>
+    <h2>Redirects</h2>
+    <p class="light">Send an exact search straight to a page, e.g. “jobs” to /careers. Use for searches with one obvious answer.</p>
+    {% if redirects is empty and configRedirects is empty %}
+        <p>No redirects yet.</p>
+    {% else %}
+        <table class="data fullwidth">
+            <thead><tr><th>Search</th><th>Goes to</th><th></th></tr></thead>
+            <tbody>
+                {% for row in redirects %}
+                    <tr>
+                        <th><a href="{{ cpUrl("typesense/#{def.handle}/redirect/#{row.id}") }}">{{ row.query }}</a></th>
+                        <td><code>{{ row.words|first }}</code></td>
+                        <td class="thin">{{ _self.delete(row.id) }}</td>
+                    </tr>
+                {% endfor %}
+                {% for query, url in configRedirects %}
+                    <tr>
+                        <th>{{ query }}</th>
+                        <td><code>{{ url }}</code></td>
                         <td class="thin light">In config</td>
                     </tr>
                 {% endfor %}

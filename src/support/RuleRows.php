@@ -7,7 +7,7 @@ namespace reusser\typesense\support;
  */
 final class RuleRows
 {
-    public const TYPES = ['synonym', 'pin'];
+    public const TYPES = ['synonym', 'pin', 'redirect'];
 
     /**
      * @return string[]
@@ -24,12 +24,13 @@ final class RuleRows
 
     /**
      * @param  array<int, array<string, mixed>>  $rows
-     * @return array{synonyms: array<int|string, string[]>, pins: array<string, array{pin: int[], hide: int[]}>}
+     * @return array{synonyms: array<int|string, string[]>, pins: array<string, array{pin: int[], hide: int[]}>, redirects: array<string, string>}
      */
     public static function toConfig(array $rows): array
     {
         $synonyms = [];
         $pins = [];
+        $redirects = [];
 
         foreach ($rows as $row) {
             $query = self::_query($row['query'] ?? null);
@@ -45,18 +46,20 @@ final class RuleRows
                     'pin' => array_map('intval', array_values($row['pinIds'] ?? [])),
                     'hide' => array_map('intval', array_values($row['hideIds'] ?? [])),
                 ];
+            } elseif ($row['type'] === 'redirect' && isset($row['words'][0])) {
+                $redirects[$query] = (string) $row['words'][0];
             }
         }
 
-        return ['synonyms' => $synonyms, 'pins' => $pins];
+        return ['synonyms' => $synonyms, 'pins' => $pins, 'redirects' => $redirects];
     }
 
     /**
-     * Config rules plus CP rules. A CP pin replaces a config pin for the same query.
+     * Config rules plus CP rules. A CP pin or redirect replaces a config one for the same query.
      *
-     * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>}  $config
-     * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>}  $cp
-     * @return array{synonyms: array<int|string, string[]>, pins: array<int|string, mixed>}
+     * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>, redirects?: array<string, string>}  $config
+     * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>, redirects?: array<string, string>}  $cp
+     * @return array{synonyms: array<int|string, string[]>, pins: array<int|string, mixed>, redirects: array<string, string>}
      */
     public static function merge(array $config, array $cp): array
     {
@@ -76,7 +79,39 @@ final class RuleRows
             }
         }
 
-        return ['synonyms' => $synonyms, 'pins' => $pins];
+        $redirects = [];
+        foreach ([$config['redirects'] ?? [], $cp['redirects'] ?? []] as $set) {
+            foreach ($set as $query => $url) {
+                $redirects[self::_query((string) $query)] = (string) $url;
+            }
+        }
+
+        return ['synonyms' => $synonyms, 'pins' => $pins, 'redirects' => $redirects];
+    }
+
+    /**
+     * The URL to send an exact search to, if a redirect rule covers it.
+     *
+     * @param  array{redirects?: array<string, string>}  $rules  config-shaped
+     */
+    public static function redirectFor(array $rules, string $query): ?string
+    {
+        $query = self::_query($query);
+        foreach ($rules['redirects'] ?? [] as $ruleQuery => $url) {
+            if (self::_query((string) $ruleQuery) === $query && $query !== '') {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Site-relative paths and http(s) URLs only.
+     */
+    public static function isSafeUrl(string $url): bool
+    {
+        return (bool) preg_match('#^(/(?!/)|https?://)\S*$#i', $url);
     }
 
     /**
@@ -141,6 +176,19 @@ final class RuleRows
             }
             if (empty($row['pinIds']) && empty($row['hideIds'])) {
                 $errors['pinIds'] = 'Choose entries to pin or hide.';
+            }
+
+            return $errors;
+        }
+
+        if ($type === 'redirect') {
+            $errors = [];
+            if ($query === '') {
+                $errors['query'] = 'Enter the search query.';
+            }
+            $url = (string) ($row['words'][0] ?? '');
+            if (!self::isSafeUrl($url)) {
+                $errors['words'] = 'Enter a path starting with / or a full http(s) URL.';
             }
 
             return $errors;

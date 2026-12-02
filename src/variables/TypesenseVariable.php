@@ -5,8 +5,10 @@ namespace reusser\typesense\variables;
 use Craft;
 use reusser\typesense\models\SearchResult;
 use reusser\typesense\Plugin;
+use reusser\typesense\support\Correction;
 use reusser\typesense\support\PopularSearches;
 use reusser\typesense\support\QueryLog;
+use reusser\typesense\support\RuleRows;
 
 /**
  * craft.typesense
@@ -45,6 +47,33 @@ class TypesenseVariable
     public function requestFilters(string $index, array $map): array
     {
         return Plugin::getInstance()->search->requestFilters($index, $map);
+    }
+
+    /**
+     * Where to send an exact search instead of showing results, from redirect rules in config and the CP.
+     *
+     * {% set redirect = craft.typesense.redirectFor('content', keywords) %}
+     * {% if redirect %}{% redirect redirect %}{% endif %}
+     */
+    public function redirectFor(string $index, ?string $query): ?string
+    {
+        $plugin = Plugin::getInstance();
+        $def = $plugin->indexes->get($index);
+        $url = RuleRows::redirectFor(
+            RuleRows::merge(['redirects' => $def->redirects], $plugin->ruleStore->config($index)),
+            (string) $query,
+        );
+
+        return $url !== null && RuleRows::isSafeUrl($url) ? $url : null;
+    }
+
+    /**
+     * The query with typos fixed, when the results only matched through typo tolerance. For a
+     * "Showing results for …" notice. Null when the query matched as typed.
+     */
+    public function correction(SearchResult $result, ?string $query): ?string
+    {
+        return Correction::suggest((string) $query, $result->hits);
     }
 
     /**

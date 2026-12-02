@@ -111,6 +111,36 @@ The `sort_by` it builds never has more than 3 fields, the most Typesense allows.
 
 Rebuilds push both, and `typesense/index/rules` pushes changes right away. Only rules with ids starting `cfg-` are managed, so rules added in the Typesense dashboard stay. Pinned hits still respect filters and the site scope (`filter_curated_hits`). Keep synonym groups narrow: a common word ("give", "offering") pulls in large parts of the site.
 
+### Redirects
+
+Some searches have one obvious answer. Send them straight there instead of to a results page:
+
+```php
+'redirects' => [
+    'jobs' => '/careers',          // exact query (not case-sensitive) => site path or http(s) URL
+],
+```
+
+Editors can add them in the CP too (a CP redirect replaces a config one for the same query). They don't touch Typesense; the template asks for them before searching:
+
+```twig
+{% set redirect = craft.typesense.redirectFor('content', keywords) %}
+{% if redirect %}{% redirect redirect %}{% endif %}
+```
+
+Only redirect queries that can't mean anything else. "Give" probably means the giving page; "worship" doesn't.
+
+### "Showing results for …"
+
+Typesense fixes typos on its own, so a misspelled search usually still finds things. `craft.typesense.correction(results, keywords)` returns the query spelled the way the top hits matched it ("lectonary" → "lectionary"), or null when every word matched as typed. Show it so people know what happened:
+
+```twig
+{% set corrected = craft.typesense.correction(results, keywords) %}
+{% if corrected %}<p>Showing results for <strong>{{ corrected }}</strong>.</p>{% endif %}
+```
+
+It reads the hits' highlights, so it needs the query fields highlighted (the default).
+
 ### Editing in the control panel
 
 Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Typesense links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.

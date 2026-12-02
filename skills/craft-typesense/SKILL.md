@@ -59,6 +59,8 @@ What to change per site:
 - **Folded-in text**: when a parent's document includes child entries' text (umc1125's worship sections), that loop lives in the transformer. `ElementText` skips relation fields, so it won't pick the text up on its own.
 - **`dependents`**: when saving element A changes document B (a fragment's text lives in its parent), return B so it gets re-synced. When folding in children, only include live ones from the same site. Otherwise disabled content leaks into the parent's text.
 - **`synonyms` / `pins`**: start small and base them on real queries (see Analytics). Since v1.4 editors can add them in the CP (Search rules, permission "Manage search synonyms and pins"); keep config for the ones developers own. Check a group's effect before keeping it: compare `found` with `enable_synonyms=false`. On umc1125, adding "give" and "offering" took "donate" from 63 to 1,697 results, so that group became one-way.
+- **`redirects`**: exact query => URL for searches with one obvious answer ("jobs" => /careers). Templates call `craft.typesense.redirectFor(index, q)` before searching. Editors can add them in the CP. Don't redirect ambiguous words.
+- **Typo notice**: `craft.typesense.correction(results, q)` gives the query spelled as the top hits matched it, for a "Showing results for …" line. Null when nothing was corrected.
 - **`queue`**: set to `false` locally so edits show up right away, and `true` elsewhere.
 
 Then rebuild and sanity-check:
