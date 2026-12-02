@@ -41,3 +41,18 @@ it('validates rows', function (array $row, array $errorKeys) {
     'nothing' => [['type' => 'pin', 'query' => 'x', 'pinIds' => [], 'hideIds' => []], ['pinIds']],
     'bad type' => [['type' => 'nope'], ['type']],
 ]);
+
+it('finds the rules a query triggers', function () {
+    $rules = [
+        'synonyms' => [['umc', 'united methodist'], 'donate' => ['giving'], ['jobs', 'careers']],
+        'pins' => ['Easter Sunday' => [1], 'give' => ['pin' => [2], 'hide' => [3]]],
+    ];
+
+    expect(RuleRows::matching($rules, '  Easter   sunday '))->toBe(['synonyms' => [], 'pin' => ['pin' => [1], 'hide' => []]])
+        ->and(RuleRows::matching($rules, 'United Methodist history')['synonyms'])->toBe([['umc', 'united methodist']])
+        ->and(RuleRows::matching($rules, 'how to donate')['synonyms'])->toBe([['donate', 'giving']])
+        // one-way only fires on its root, and words must match whole
+        ->and(RuleRows::matching($rules, 'giving')['synonyms'])->toBe([])
+        ->and(RuleRows::matching($rules, 'umcor')['synonyms'])->toBe([])
+        ->and(RuleRows::matching($rules, 'give')['pin'])->toBe(['pin' => [2], 'hide' => [3]]);
+});

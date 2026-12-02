@@ -12,6 +12,9 @@
     {% if rule.id ?? false %}{{ hiddenInput('id', rule.id) }}{% endif %}
 
     {% if isPin %}
+        {% if rule.query %}
+            <p><a href="{{ cpUrl("typesense/#{def.handle}", { q: rule.query }) }}">Preview results for “{{ rule.query }}”</a></p>
+        {% endif %}
         {{ forms.textField({
             label: 'Search',
             instructions: 'The exact search this applies to. Not case-sensitive.',

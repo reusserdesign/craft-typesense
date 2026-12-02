@@ -18,6 +18,45 @@
         </nav>
     {% endif %}
 
+    <form method="get" class="flex" style="margin-bottom: 8px;">
+        <input type="search" name="q" class="text fullwidth" value="{{ query }}" placeholder="Try a search…" aria-label="Try a search">
+        {% if siteParam ?? false %}{{ hiddenInput('site', siteParam) }}{% endif %}
+        <button type="submit" class="btn">Search</button>
+    </form>
+
+    {% if test %}
+        {% set pin = test.matched.pin %}
+        <div class="pane" style="margin-bottom: 24px;">
+            <p>
+                <strong>{{ test.result.total|number_format }}</strong> results on {{ test.site.name }}.
+                {% if test.result.error %}<span class="error">Typesense error: {{ test.result.error }}</span>{% endif %}
+                {% for group in test.matched.synonyms %}
+                    <br>Synonyms used: {{ group|join(', ') }}
+                {% endfor %}
+                {% if pin %}<br>Pin for “{{ query }}”: {{ pin.pin|length }} shown first, {{ pin.hide|length }} hidden.{% endif %}
+                {% if test.matched.synonyms is empty and not pin %}<br><span class="light">No synonyms or pins apply.</span>{% endif %}
+            </p>
+            {% if test.result.elements|length %}
+                <table class="data fullwidth">
+                    <thead><tr><th>#</th><th>Title</th><th>Section</th><th></th></tr></thead>
+                    <tbody>
+                        {% for entry in test.result.elements %}
+                            <tr>
+                                <td class="thin">{{ loop.index }}</td>
+                                <th><a href="{{ entry.cpEditUrl }}">{{ entry.title }}</a></th>
+                                <td>{{ entry.section.name ?? '' }}</td>
+                                <td class="thin">{% if pin and entry.id in pin.pin %}<span class="badge">Pinned</span>{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+            {% if not pin %}
+                <p><a href="{{ cpUrl("typesense/#{def.handle}/pin/new", { query: query }) }}">Pin results for “{{ query }}”</a></p>
+            {% endif %}
+        </div>
+    {% endif %}
+
     <h2>Synonyms</h2>
     <p class="light">Words that mean the same thing. A search for one also finds the others. A one-way synonym only widens searches for its root word.</p>
     {% if synonyms is empty and configSynonyms is empty %}

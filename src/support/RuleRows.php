@@ -80,6 +80,44 @@ final class RuleRows
     }
 
     /**
+     * Which synonym groups and pin a query sets off, for the CP search tester. Mirrors Typesense: a multi-way
+     * group fires when any of its words appears in the query, a one-way group only on its root, and a pin
+     * only on the exact query.
+     *
+     * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>}  $rules  config-shaped
+     * @return array{synonyms: array<int, string[]>, pin: array{pin: int[], hide: int[]}|null}
+     */
+    public static function matching(array $rules, string $query): array
+    {
+        $query = self::_query($query);
+        $padded = ' ' . $query . ' ';
+        $contains = fn (string $term) => str_contains($padded, ' ' . self::_query($term) . ' ');
+
+        $synonyms = [];
+        foreach ($rules['synonyms'] ?? [] as $root => $words) {
+            if (is_string($root)) {
+                if ($contains($root)) {
+                    $synonyms[] = array_merge([$root], array_values($words));
+                }
+            } elseif (array_filter($words, $contains)) {
+                $synonyms[] = array_values($words);
+            }
+        }
+
+        $pin = null;
+        foreach ($rules['pins'] ?? [] as $pinQuery => $ids) {
+            if (self::_query((string) $pinQuery) === $query) {
+                $pin = [
+                    'pin' => array_map('intval', array_values(array_is_list($ids) ? $ids : ($ids['pin'] ?? []))),
+                    'hide' => array_map('intval', array_values(array_is_list($ids) ? [] : ($ids['hide'] ?? []))),
+                ];
+            }
+        }
+
+        return ['synonyms' => $synonyms, 'pin' => $pin];
+    }
+
+    /**
      * @param  array<string, mixed>  $row
      * @return array<string, string>  attribute => message
      */

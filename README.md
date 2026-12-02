@@ -112,7 +112,7 @@ Rebuilds push both, and `typesense/index/rules` pushes changes right away. Only 
 
 ### Editing in the control panel
 
-Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Typesense links straight to a new synonym or pin for each query.
+Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Typesense links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
 
 These use per-collection synonyms and overrides, which Typesense 29 has. Typesense 30 replaces them with synonym and curation sets.
 

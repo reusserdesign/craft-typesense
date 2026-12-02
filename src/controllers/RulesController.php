@@ -4,6 +4,7 @@ namespace reusser\typesense\controllers;
 
 use Craft;
 use craft\elements\Entry;
+use craft\helpers\Cp;
 use craft\web\Controller;
 use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\Plugin;
@@ -34,8 +35,12 @@ class RulesController extends Controller
 
         $def = $index ? $this->_index($index) : reset($indexes);
         $store = Plugin::getInstance()->ruleStore;
+        $query = trim((string) $this->request->getQueryParam('q'));
 
         return $this->renderTemplate('typesense/_rules/index', [
+            'query' => $query,
+            'siteParam' => $this->request->getQueryParam('site'),
+            'test' => $query !== '' ? $this->_test($def, $query) : null,
             'def' => $def,
             'indexes' => $indexes,
             'synonyms' => $store->all($def->handle, 'synonym'),
@@ -116,6 +121,27 @@ class RulesController extends Controller
         Plugin::getInstance()->ruleStore->delete($id);
 
         return $this->_pushed($def, Craft::t('app', 'Rule deleted.'));
+    }
+
+    /**
+     * The live top 20 for a query on the CP's selected site, plus which rules it sets off.
+     *
+     * @return array<string, mixed>
+     */
+    private function _test(IndexDefinition $def, string $query): array
+    {
+        $site = Cp::requestedSite() ?? Craft::$app->getSites()->getPrimarySite();
+        $result = Plugin::getInstance()->search->search($def, $query, ['perPage' => 20, 'siteId' => (int) $site->id]);
+        $rules = RuleRows::merge(
+            ['synonyms' => $def->synonyms, 'pins' => $def->pins],
+            Plugin::getInstance()->ruleStore->config($def->handle),
+        );
+
+        return [
+            'site' => $site,
+            'result' => $result,
+            'matched' => RuleRows::matching($rules, $query),
+        ];
     }
 
     private function _pushed(IndexDefinition $def, string $message): Response
