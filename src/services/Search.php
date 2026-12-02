@@ -12,25 +12,33 @@ use reusser\typesense\support\FacetedQuery;
 use reusser\typesense\support\Paging;
 use reusser\typesense\support\RequestFilters;
 use reusser\typesense\support\SearchParams;
+use reusser\typesense\support\Snippets;
 use RuntimeException;
 use Throwable;
 
 class Search extends Component
 {
     /**
-     * @param  array{filters?: array<string, mixed>, facets?: string[], page?: int, perPage?: int, sort?: string, siteId?: int|false, with?: array<mixed>, params?: array<string, mixed>}  $options
+     * @param  array{filters?: array<string, mixed>, facets?: string[], page?: int, perPage?: int, sort?: string, siteId?: int|false, with?: array<mixed>, params?: array<string, mixed>, snippets?: array{page?: int, perPage?: int}}  $options
      */
     public function search(string|IndexDefinition $index, ?string $query, array $options = []): SearchResult
     {
         $def = $this->_definition($index);
         [$options, $siteId] = $this->_scopeToSite($options);
         $params = SearchParams::build($def, $query, $options);
+        [$main, $snippetSearch] = Snippets::split($params, $options['snippets'] ?? null);
 
         try {
-            $chunks = Paging::split($params);
-            $response = count($chunks) === 1
-                ? $this->_engine()->search($this->_collection($def), $params)
-                : Paging::merge($this->_engine()->multiSearch($this->_collection($def), $chunks));
+            $chunks = Paging::split($main);
+            if (count($chunks) === 1 && $snippetSearch === null) {
+                $response = $this->_engine()->search($this->_collection($def), $main);
+            } else {
+                $responses = $this->_engine()->multiSearch($this->_collection($def), array_merge($chunks, $snippetSearch ? [$snippetSearch] : []));
+                $response = Paging::merge(array_slice($responses, 0, count($chunks)));
+                if ($snippetSearch !== null) {
+                    $response = Snippets::apply($response, $responses[count($chunks)] ?? []);
+                }
+            }
             if (isset($response['error'])) {
                 $response = $this->_failed(new RuntimeException((string) $response['error']));
             }
@@ -45,7 +53,7 @@ class Search extends Component
      * Like search(), but each facet's counts ignore its own filter (and keep the others), so every option stays
      * visible once one is picked. One multi-search request.
      *
-     * @param  array{filters?: array<string, mixed>, facets?: string[], page?: int, perPage?: int, sort?: string, siteId?: int|false, with?: array<mixed>, params?: array<string, mixed>}  $options
+     * @param  array{filters?: array<string, mixed>, facets?: string[], page?: int, perPage?: int, sort?: string, siteId?: int|false, with?: array<mixed>, params?: array<string, mixed>, snippets?: array{page?: int, perPage?: int}}  $options
      */
     public function facetedSearch(string|IndexDefinition $index, ?string $query, array $options = []): SearchResult
     {
@@ -56,10 +64,18 @@ class Search extends Component
 
         try {
             // The main search may be several chunks; the facet count searches follow them
-            $chunks = Paging::split($searches[0]);
-            $responses = $this->_engine()->multiSearch($this->_collection($def), array_merge($chunks, array_slice($searches, 1)));
+            [$mainSearch, $snippetSearch] = Snippets::split($searches[0], $options['snippets'] ?? null);
+            $chunks = Paging::split($mainSearch);
+            $facetSearches = array_slice($searches, 1);
+            $responses = $this->_engine()->multiSearch(
+                $this->_collection($def),
+                array_merge($chunks, $facetSearches, $snippetSearch ? [$snippetSearch] : []),
+            );
             $main = Paging::merge(array_slice($responses, 0, count($chunks)));
-            $response = FacetedQuery::merge(array_merge([$main], array_slice($responses, count($chunks))), $options);
+            if ($snippetSearch !== null) {
+                $main = Snippets::apply($main, $responses[count($chunks) + count($facetSearches)] ?? []);
+            }
+            $response = FacetedQuery::merge(array_merge([$main], array_slice($responses, count($chunks), count($facetSearches))), $options);
             if (isset($response['error'])) {
                 $response = $this->_failed(new RuntimeException((string) $response['error']));
             }

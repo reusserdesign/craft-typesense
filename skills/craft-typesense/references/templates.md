@@ -10,9 +10,11 @@ Template code from umc1125. Rename the index (`content`), sections and translati
 {% set languageFilter = craft.app.request.getParam('lang') %}
 
 {% if keywords %}
-    {# Typesense ranks the top 1,000 matches; Craft paginates and renders them. Each facet's counts ignore its own filter #}
+    {# Typesense ranks the top 1,000 matches; Craft paginates and renders them. Full snippets only for the 20 shown.
+       Each facet's counts ignore its own filter. Don't put a {# #} comment inside the options hash: Twig won't parse it. #}
     {% set typesense = craft.typesense.facetedSearch('content', keywords, {
         perPage : 1000,
+        snippets : { page : craft.app.request.pageNum, perPage : 20 },
         facets : ['section', 'language'],
         filters : craft.typesense.requestFilters('content', { section : 'section', lang : 'language' }),
     }) %}

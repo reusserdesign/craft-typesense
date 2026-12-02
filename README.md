@@ -193,6 +193,8 @@ To keep `{% paginate %}`, eager loading and existing cards, pass Typesense's ran
 {% if ts.error %}{% set query = craft.entries.section('news').search(keywords) %}{% endif %}
 ```
 
+If the page shows snippets, add `snippets: { page: craft.app.request.pageNum, perPage: 20 }` (matching the Craft page size). Building snippets from body text for all 1,000 hits was most of the search time; with this option the big search only highlights the first query field and one small extra search, in the same request, fetches full snippets for the page shown. On umc1125 it took a 6-word search from 1.2–2 s to 0.7–0.8 s.
+
 ## Filtering
 
 `facetedSearch()` takes the same options as `search()`. Each facet's counts ignore that facet's own filter but keep the others, so every option stays visible after one is picked. It runs as one multi-search request.
