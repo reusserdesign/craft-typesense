@@ -13,11 +13,13 @@ use craft\helpers\Queue;
 use DateTime;
 use Generator;
 use reusser\typesense\jobs\RebuildIndex;
+use reusser\typesense\jobs\RepairIndex;
 use reusser\typesense\jobs\SyncBulkOp;
 use reusser\typesense\jobs\SyncElement;
 use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\Plugin;
 use reusser\typesense\support\DocumentBuilder;
+use reusser\typesense\support\Drift;
 use Throwable;
 
 /**
@@ -119,6 +121,51 @@ class Sync extends Component
             fn () => $this->_resyncChangedSince($def, $startedAt),
             $this->rulesFor($def),
         );
+    }
+
+    /**
+     * Compares the documents Craft says belong in the index with the ones Typesense has.
+     * Elements the transformer leaves out (returns false) show as missing.
+     */
+    public function drift(IndexDefinition $def): Drift
+    {
+        $expected = [];
+        foreach ($this->_siteIds($def) as $siteId) {
+            foreach ($def->query($siteId)->ids() as $id) {
+                $expected[] = DocumentBuilder::id((int) $id, $siteId);
+            }
+        }
+
+        return Drift::compare($expected, Plugin::getInstance()->indexer->documentIds($def));
+    }
+
+    /**
+     * Re-syncs every element behind a missing or stale document.
+     *
+     * @return int  elements re-synced
+     */
+    public function repair(IndexDefinition $def): int
+    {
+        $drift = $this->drift($def);
+        $siteIds = array_flip($this->_siteIds($def));
+
+        foreach ($drift->elementIds() as $id) {
+            $this->syncElement($def->elementType, $id);
+        }
+
+        // Documents for a site the index no longer covers; syncElement never visits those
+        foreach ($drift->stale as $docId) {
+            if (preg_match('/^\d+-(\d+)$/', $docId, $m) && !isset($siteIds[(int) $m[1]])) {
+                Plugin::getInstance()->indexer->sync($def, $docId, null);
+            }
+        }
+
+        return count($drift->elementIds());
+    }
+
+    public function queueRepair(string $handle): void
+    {
+        Queue::push(new RepairIndex(['handle' => $handle]), ttr: 3600);
     }
 
     /**

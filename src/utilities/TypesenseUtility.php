@@ -42,12 +42,16 @@ class TypesenseUtility extends Utility
             foreach ($plugin->indexes->all() as $def) {
                 $alias = $plugin->indexer->collectionName($def);
                 $collection = $engine->getAlias($alias);
+                $drift = $collection ? $plugin->sync->drift($def) : null;
                 $rows[] = [
                     'handle' => $def->handle,
                     'alias' => $alias,
                     'collection' => $collection,
                     'docs' => $collection ? ($counts[$collection] ?? 0) : null,
                     'eligible' => $def->query()->count(),
+                    'missing' => $drift ? count($drift->missing) : null,
+                    'stale' => $drift ? count($drift->stale) : null,
+                    'sample' => $drift?->sample() ?? [],
                 ];
             }
         } catch (Throwable $e) {

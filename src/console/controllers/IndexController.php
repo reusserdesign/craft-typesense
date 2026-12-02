@@ -26,12 +26,19 @@ class IndexController extends Controller
     /** @var bool Push to the queue instead of running now. */
     public bool $queue = false;
 
+    /** @var bool Re-sync drifted elements after checking. */
+    public bool $repair = false;
+
     public function options($actionID): array
     {
         $options = parent::options($actionID);
         $options[] = 'index';
         if ($actionID === 'rebuild') {
             $options[] = 'queue';
+        }
+
+        if ($actionID === 'check') {
+            $options[] = 'repair';
         }
 
         return $options;
@@ -53,6 +60,38 @@ class IndexController extends Controller
             $count = Plugin::getInstance()->sync->rebuild($def);
             $this->stdout("  $def->handle: $count documents\n", Console::FG_GREEN);
         });
+    }
+
+    /**
+     * Compares each index with Craft and lists missing and stale documents. Exits 1 on drift, so a cron
+     * or uptime check can alert. --repair re-syncs the drifted elements.
+     */
+    public function actionCheck(): int
+    {
+        $drifted = false;
+
+        $code = $this->_each(function (IndexDefinition $def) use (&$drifted) {
+            $sync = Plugin::getInstance()->sync;
+            $drift = $sync->drift($def);
+
+            if ($drift->inSync()) {
+                $this->stdout("  $def->handle: in sync\n", Console::FG_GREEN);
+
+                return;
+            }
+
+            $this->stdout(sprintf("  %s: %d missing, %d stale (%s)\n", $def->handle, count($drift->missing), count($drift->stale), implode(', ', $drift->sample(5))), Console::FG_YELLOW);
+
+            if ($this->repair) {
+                $this->stdout(sprintf("    re-synced %d elements\n", $sync->repair($def)), Console::FG_GREEN);
+                $drift = $sync->drift($def);
+            }
+
+            // Stale documents are wrong results; missing ones may be the transformer leaving elements out
+            $drifted = $drifted || $drift->stale !== [] || (!$this->repair && $drift->missing !== []);
+        });
+
+        return $code === ExitCode::OK && $drifted ? ExitCode::UNSPECIFIED_ERROR : $code;
     }
 
     /**

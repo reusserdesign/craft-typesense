@@ -120,6 +120,21 @@ class TypesenseEngine implements EngineInterface
         }
     }
 
+    public function documentIds(string $collection): array
+    {
+        $jsonl = $this->_bulk()->collections[$collection]->documents->export(['include_fields' => 'id']);
+        $ids = [];
+
+        foreach (explode("\n", $jsonl) as $line) {
+            $id = json_decode($line, true)['id'] ?? null;
+            if (is_string($id)) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+
     public function search(string $collection, array $params): array
     {
         return $this->client->collections[$collection]->documents->search($params);

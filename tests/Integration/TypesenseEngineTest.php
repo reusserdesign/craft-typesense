@@ -146,3 +146,16 @@ it('pages past 250 hits with chunked multi-search', function () {
         ->and($res['hits'][0]['document'])->toBe(['elementId' => $ids[0]])
         ->and($res['facet_counts'][0]['counts'][0]['count'])->toBe(600);
 });
+
+it('exports every document id', function () {
+    $this->indexer->rebuild($this->def, [
+        ['id' => '1-1', 'elementId' => 1, 'siteId' => 1, 'title' => 'One', 'year' => 2024],
+        ['id' => '2-1', 'elementId' => 2, 'siteId' => 1, 'title' => 'Two', 'year' => 2025],
+        ['id' => '3-1', 'elementId' => 3, 'siteId' => 1, 'title' => 'Three', 'year' => 2025],
+    ]);
+
+    $ids = $this->indexer->documentIds($this->def);
+    sort($ids);
+
+    expect($ids)->toBe(['1-1', '2-1', '3-1']);
+});

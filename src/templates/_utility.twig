@@ -13,6 +13,8 @@
                 <th>Collection</th>
                 <th>Indexed</th>
                 <th>Eligible</th>
+                <th>Missing</th>
+                <th>Stale</th>
                 <th></th>
             </tr>
         </thead>
@@ -23,8 +25,19 @@
                     <td><code>{{ row.collection ?? '—' }}</code></td>
                     <td>{{ row.docs ?? '—' }}</td>
                     <td>{{ row.eligible }}</td>
-                    <td>
-                        <form method="post">
+                    {% set drifted = row.missing or row.stale %}
+                    <td{% if row.missing %} class="warning"{% endif %}>{{ row.missing ?? '—' }}</td>
+                    <td{% if row.stale %} class="error"{% endif %}{% if row.sample %} title="{{ row.sample|join(', ') }}"{% endif %}>{{ row.stale ?? '—' }}</td>
+                    <td class="thin nowrap">
+                        {% if drifted %}
+                            <form method="post" style="display: inline;">
+                                {{ csrfInput() }}
+                                {{ actionInput('typesense/indexes/repair') }}
+                                {{ hiddenInput('handle', row.handle) }}
+                                <button type="submit" class="btn small">Repair</button>
+                            </form>
+                        {% endif %}
+                        <form method="post" style="display: inline;">
                             {{ csrfInput() }}
                             {{ actionInput('typesense/indexes/rebuild') }}
                             {{ hiddenInput('handle', row.handle) }}
@@ -35,7 +48,7 @@
             {% endfor %}
         </tbody>
     </table>
-    <p class="light">“Eligible” counts elements across all sites. Rebuilds run in the queue and swap in with no downtime.</p>
+    <p class="light">“Eligible” counts elements across all sites. Missing: should be indexed but isn’t (also counts elements the transformer leaves out). Stale: indexed but no longer belongs, so search shows it. Repair re-syncs just those elements; rebuilds swap in a fresh collection. Both run in the queue with no downtime.</p>
 {% endif %}
 
 {% if analytics %}

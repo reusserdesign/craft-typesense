@@ -191,3 +191,15 @@ it('replaces config rules and leaves hand-made ones', function () {
 
     expect(array_keys($engine->rules[$engine->aliases['local_content']]['synonyms']))->toEqualCanonicalizing(['manual', 'cfg-syn-new']);
 });
+
+it('lists the ids in the live collection', function () {
+    $engine = fakeEngine();
+    $indexer = new Indexer($engine, 'local_', suffix: fn () => 'v1');
+    $indexer->rebuild(contentDef(), [['id' => '1-1'], ['id' => '2-1']]);
+
+    expect($indexer->documentIds(contentDef()))->toBe(['1-1', '2-1']);
+});
+
+it('lists no ids before the first build', function () {
+    expect((new Indexer(fakeEngine(), 'local_'))->documentIds(contentDef()))->toBe([]);
+});

@@ -187,9 +187,12 @@ php craft typesense/index/import  [--index=content]   # upsert into the live col
 php craft typesense/index/flush   [--index=content]
 php craft typesense/index/rules   [--index=content]   # push synonyms and pins without a rebuild
 php craft typesense/index/sweep                       # re-sync entries that went live or expired since the last run
+php craft typesense/index/check   [--index=content] [--repair]  # compare each index with Craft; exits 1 on drift
 ```
 
 No save event fires when an entry goes live on a future post date or reaches its expiry date. Schedule `sweep` every 15 minutes in production to catch those; it only touches entries whose dates passed since its last run (an hour back on the first run). A weekly `rebuild --queue` is still a good safety net.
+
+`check` compares the document ids Craft says belong in each index with the ones Typesense has. **Missing** documents should be there but aren't; **stale** ones are still searchable but no longer belong (deleted, disabled, moved). Missing also counts elements your transformer leaves out by returning `false`. `--repair` re-syncs just the drifted elements and exits 1 only if stale documents remain, so `check --repair` works as a daily cron that alerts on failure. Utilities → Typesense shows the same counts with a Repair button.
 
 ## Twig
 

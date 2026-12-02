@@ -114,7 +114,8 @@ For a language field: use the editor's value first, then `Language::detectScript
 - After deploying: `php craft plugin/install typesense` (or apply project config), then `php craft typesense/index/rebuild`.
 - Make sure a queue runner is running.
 - Schedule `php craft typesense/index/sweep` every 15 minutes. No save event fires when an entry goes live or expires on its date; the sweep re-syncs just those entries. Add a weekly `php craft typesense/index/rebuild --queue` as a safety net.
-- Utilities → Typesense in the CP shows document counts and has rebuild buttons.
+- Schedule `php craft typesense/index/check --repair` daily with failure alerts. It re-syncs anything missing or stale and exits 1 if stale documents remain.
+- Utilities → Typesense in the CP shows document, missing and stale counts, with repair and rebuild buttons.
 
 ## Troubleshooting
 
