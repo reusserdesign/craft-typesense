@@ -146,6 +146,18 @@ class Indexer
         $this->engine->upsert($collection, $document);
     }
 
+    /**
+     * Ids of every document in the live collection; none before the first build.
+     *
+     * @return string[]
+     */
+    public function documentIds(IndexDefinition $index): array
+    {
+        $collection = $this->collectionName($index);
+
+        return $this->engine->collectionExists($collection) ? $this->engine->documentIds($collection) : [];
+    }
+
     public function flush(IndexDefinition $index): void
     {
         $alias = $this->collectionName($index);

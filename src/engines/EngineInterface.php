@@ -40,6 +40,13 @@ interface EngineInterface
     public function delete(string $collection, string $id): void;
 
     /**
+     * Every document id in a collection.
+     *
+     * @return string[]
+     */
+    public function documentIds(string $collection): array;
+
+    /**
      * @param  array<string, mixed>  $params
      * @return array<string, mixed>
      */

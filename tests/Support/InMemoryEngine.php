@@ -82,6 +82,11 @@ class InMemoryEngine implements EngineInterface
         unset($this->collections[$this->_resolve($collection)][$id]);
     }
 
+    public function documentIds(string $collection): array
+    {
+        return array_map('strval', array_keys($this->collections[$this->_resolve($collection)] ?? []));
+    }
+
     public function search(string $collection, array $params): array
     {
         $this->searchCalls[] = ['collection' => $collection] + $params;

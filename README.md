@@ -145,7 +145,7 @@ It reads the hits' highlights, so it needs the query fields highlighted (the def
 
 Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Typesense links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
 
-These use per-collection synonyms and overrides, which Typesense 29 has. Typesense 30 replaces them with synonym and curation sets.
+Works with Typesense 29 and 30. On 29 rules are per-collection synonyms and overrides. On 30, where those were replaced, each collection gets its own synonym set and curation set (`<collection>_synonyms`, `<collection>_curations`), created and dropped with it. After upgrading a server to 30, run `typesense/index/rules` (or a rebuild) to recreate the plugin's rules in sets; collections built earlier get their sets linked automatically.
 
 ## Semantic search (optional)
 
@@ -187,9 +187,12 @@ php craft typesense/index/import  [--index=content]   # upsert into the live col
 php craft typesense/index/flush   [--index=content]
 php craft typesense/index/rules   [--index=content]   # push synonyms and pins without a rebuild
 php craft typesense/index/sweep                       # re-sync entries that went live or expired since the last run
+php craft typesense/index/check   [--index=content] [--repair]  # compare each index with Craft; exits 1 on drift
 ```
 
 No save event fires when an entry goes live on a future post date or reaches its expiry date. Schedule `sweep` every 15 minutes in production to catch those; it only touches entries whose dates passed since its last run (an hour back on the first run). A weekly `rebuild --queue` is still a good safety net.
+
+`check` compares the document ids Craft says belong in each index with the ones Typesense has. **Missing** documents should be there but aren't; **stale** ones are still searchable but no longer belong (deleted, disabled, moved). Missing also counts elements your transformer leaves out by returning `false`. `--repair` re-syncs just the drifted elements and exits 1 only if stale documents remain, so `check --repair` works as a daily cron that alerts on failure. Utilities → Typesense shows the same counts with a Repair button.
 
 ## Twig
 

@@ -25,4 +25,15 @@ class IndexesController extends Controller
 
         return $this->asSuccess(Craft::t('app', 'Rebuild queued.'));
     }
+
+    public function actionRepair(): Response
+    {
+        $this->requirePostRequest();
+        $handle = (string) $this->request->getRequiredBodyParam('handle');
+        Plugin::getInstance()->indexes->get($handle);
+
+        Plugin::getInstance()->sync->queueRepair($handle);
+
+        return $this->asSuccess(Craft::t('app', 'Repair queued.'));
+    }
 }

@@ -11,7 +11,7 @@
   "require": {
     "php": "^8.2",
     "craftcms/cms": "^5.0",
-    "typesense/typesense-php": "^5.2 || ^6.0"
+    "typesense/typesense-php": "^6.1"
   },
   "autoload": {
     "psr-4": {
