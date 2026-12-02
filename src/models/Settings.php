@@ -22,6 +22,9 @@ class Settings extends Model
 
     public int $timeout = 5;
 
+    /** Seconds for creating collections and bulk imports. Embedding models make both slow (see `semantic`). */
+    public int $writeTimeout = 300;
+
     public int $batchSize = 500;
 
     /** Sync through the queue (true) or inline during the request (false). */
@@ -40,7 +43,7 @@ class Settings extends Model
     public array $indexes = [];
 
     /**
-     * @return array{host: string, port: string, protocol: string, apiKey: string, timeout: int}
+     * @return array{host: string, port: string, protocol: string, apiKey: string, timeout: int, writeTimeout: int}
      */
     public function connection(): array
     {
@@ -50,6 +53,7 @@ class Settings extends Model
             'protocol' => (string) App::parseEnv($this->protocol) ?: 'http',
             'apiKey' => (string) App::parseEnv($this->apiKey),
             'timeout' => $this->timeout,
+            'writeTimeout' => $this->writeTimeout,
         ];
     }
 
@@ -67,7 +71,7 @@ class Settings extends Model
     {
         return [
             [['host', 'port', 'protocol', 'apiKey'], 'required'],
-            [['batchSize', 'timeout', 'analyticsRetentionDays'], 'integer', 'min' => 1],
+            [['batchSize', 'timeout', 'writeTimeout', 'analyticsRetentionDays'], 'integer', 'min' => 1],
         ];
     }
 }

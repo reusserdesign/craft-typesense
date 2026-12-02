@@ -126,3 +126,34 @@ it('always filters pinned hits', function () {
         // Pins can also come from the CP, which the definition doesn't know about
         ->and(SearchParams::build(searchDef(), 'give', [])['filter_curated_hits'])->toBeTrue();
 });
+
+function semanticDef(array $semantic = []): IndexDefinition
+{
+    return IndexDefinition::fromConfig('content', [
+        'elementType' => Entry::class,
+        'criteria' => fn ($q) => $q,
+        'transformer' => fn ($e) => [],
+        'schema' => ['fields' => [['name' => 'title', 'type' => 'string'], ['name' => 'summary', 'type' => 'string']]],
+        'queryBy' => ['title', 'summary'],
+        'semantic' => $semantic + ['fields' => ['title', 'summary']],
+    ]);
+}
+
+it('adds the embedding to natural-language queries only', function () {
+    $long = SearchParams::build(semanticDef(), 'how do I start a small group', []);
+    $short = SearchParams::build(semanticDef(), 'small group', []);
+
+    expect($long['query_by'])->toBe('title,summary,embedding')
+        ->and($long['query_by_weights'])->toBe('2,1,1')
+        ->and($long['vector_query'])->toBe('embedding:([], alpha: 0.3)')
+        ->and($long['highlight_fields'])->toBe('title,summary')
+        ->and($short['query_by'])->toBe('title,summary')
+        ->and($short)->not->toHaveKey('vector_query')
+        ->and(SearchParams::build(semanticDef(), '', []))->not->toHaveKey('vector_query');
+});
+
+it('takes alpha and the word threshold from config', function () {
+    $params = SearchParams::build(semanticDef(['alpha' => 0.5, 'minWords' => 1]), 'grief', []);
+
+    expect($params['vector_query'])->toBe('embedding:([], alpha: 0.5)');
+});

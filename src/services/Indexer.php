@@ -76,13 +76,13 @@ class Indexer
         $collection = $alias . '_' . ($this->_suffix)();
         $previous = $this->engine->getAlias($alias);
 
-        $this->engine->createCollection($index->schema($collection));
-
         try {
+            // Inside the try: a create that times out (loading an embedding model) can still leave the collection
+            $this->engine->createCollection($index->schema($collection));
             $count = $this->import($index, $documents, $collection);
             $this->syncRules($index, $rules, $collection);
         } catch (Throwable $e) {
-            // Old collection stays live; don't leave the half-built one behind
+            // The old collection stays live; don't leave the half-built one behind
             $this->engine->dropCollection($collection);
 
             throw $e;

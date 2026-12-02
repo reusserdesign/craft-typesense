@@ -55,6 +55,17 @@ final class SearchParams
             $params['sort_by'] = $options['sort'];
         }
 
+        // Hybrid keyword + meaning search, only for natural-language queries: short keyword searches keep exact
+        // and typo matching, and skip the cost of embedding the query
+        $semantic = $index->semantic;
+        if ($semantic !== null && $query !== '' && $query !== '*' && count(preg_split('/\s+/u', $query) ?: []) >= $semantic['minWords']) {
+            $params['query_by'] .= ',' . IndexDefinition::EMBEDDING_FIELD;
+            if (isset($params['query_by_weights'])) {
+                $params['query_by_weights'] .= ',1';
+            }
+            $params['vector_query'] = sprintf('%s:([], alpha: %s)', IndexDefinition::EMBEDDING_FIELD, $semantic['alpha']);
+        }
+
         return array_merge($params, $options['params'] ?? []);
     }
 }

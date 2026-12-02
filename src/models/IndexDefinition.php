@@ -16,6 +16,10 @@ final class IndexDefinition
 {
     private const REQUIRED = ['elementType', 'criteria', 'transformer', 'schema'];
 
+    public const EMBEDDING_FIELD = 'embedding';
+
+    public const DEFAULT_MODEL = 'ts/all-MiniLM-L12-v2';
+
     private const SYSTEM_FIELDS = [
         ['name' => 'elementId', 'type' => 'int32'],
         ['name' => 'siteId', 'type' => 'int32', 'facet' => true],
@@ -30,6 +34,7 @@ final class IndexDefinition
      * @param  array<string, mixed>|false  $ranking
      * @param  array<int|string, string[]>  $synonyms
      * @param  array<string, mixed>  $pins
+     * @param  array{fields: string[], model: string, alpha: float, minWords: int}|null  $semantic
      */
     private function __construct(
         public readonly string $handle,
@@ -44,6 +49,7 @@ final class IndexDefinition
         public readonly array|false $ranking = [],
         public readonly array $synonyms = [],
         public readonly array $pins = [],
+        public readonly ?array $semantic = null,
     ) {}
 
     /**
@@ -80,6 +86,7 @@ final class IndexDefinition
 
         // Fail on bad rules at boot, not halfway through a rebuild
         Rules::synonyms($config['synonyms'] ?? []);
+        $semantic = self::_semantic($handle, $config['semantic'] ?? null, array_column($config['schema']['fields'], 'name'));
 
         return new self(
             $handle,
@@ -94,6 +101,7 @@ final class IndexDefinition
             $config['ranking'] ?? [],
             $config['synonyms'] ?? [],
             $config['pins'] ?? [],
+            $semantic,
         );
     }
 
@@ -129,6 +137,15 @@ final class IndexDefinition
             if (!in_array($field['name'], $declared, true)) {
                 $schema['fields'][] = $field;
             }
+        }
+
+        // Typesense embeds these fields itself with a built-in model, on import and on each query
+        if ($this->semantic !== null && !in_array(self::EMBEDDING_FIELD, $declared, true)) {
+            $schema['fields'][] = [
+                'name' => self::EMBEDDING_FIELD,
+                'type' => 'float[]',
+                'embed' => ['from' => $this->semantic['fields'], 'model_config' => ['model_name' => $this->semantic['model']]],
+            ];
         }
 
         return ['name' => $collectionName] + $schema;
@@ -193,6 +210,34 @@ final class IndexDefinition
         return [
             'synonyms' => Rules::synonyms($merged['synonyms']),
             'overrides' => Rules::overrides($merged['pins'], $siteIds),
+        ];
+    }
+
+    /**
+     * @param  string[]  $schemaFields
+     * @return array{fields: string[], model: string, alpha: float, minWords: int}|null
+     */
+    private static function _semantic(string $handle, mixed $config, array $schemaFields): ?array
+    {
+        if ($config === null || $config === false) {
+            return null;
+        }
+
+        $fields = is_array($config) ? array_values($config['fields'] ?? []) : [];
+        if ($fields === [] || array_diff($fields, $schemaFields) !== []) {
+            throw new InvalidArgumentException("Typesense index \"$handle\" semantic.fields must list schema fields to embed.");
+        }
+
+        $alpha = (float) ($config['alpha'] ?? 0.3);
+        if ($alpha < 0 || $alpha > 1) {
+            throw new InvalidArgumentException("Typesense index \"$handle\" semantic.alpha must be between 0 and 1.");
+        }
+
+        return [
+            'fields' => $fields,
+            'model' => (string) ($config['model'] ?? self::DEFAULT_MODEL),
+            'alpha' => $alpha,
+            'minWords' => max(1, (int) ($config['minWords'] ?? 3)),
         ];
     }
 }

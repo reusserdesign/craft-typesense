@@ -116,6 +116,21 @@ Editors can manage synonyms and pins under **Search rules** in the CP nav, witho
 
 These use per-collection synonyms and overrides, which Typesense 29 has. Typesense 30 replaces them with synonym and curation sets.
 
+## Semantic search (optional)
+
+Hybrid keyword + meaning search with Typesense's built-in embedding models, for natural-language queries:
+
+```php
+'semantic' => [
+    'fields' => ['title', 'summary', 'content'],          // embedded by Typesense on import
+    'model' => 'ts/paraphrase-multilingual-mpnet-base-v2', // default ts/all-MiniLM-L12-v2 (English only)
+    'alpha' => 0.3,                                        // weight of the meaning score, 0–1
+    'minWords' => 3,                                       // shorter queries stay keyword-only
+],
+```
+
+Needs a rebuild. Costs measured on umc1125 (4,068 entries, local Mac): resident memory ~2 GB instead of ~150 MB, rebuild 8 minutes instead of 1.5, about +20 ms per query. Long rebuilds are handled: `rebuild` lifts PHP's time limit, the queue job gets an hour, and collection creates and imports use `writeTimeout` (default 300 s; the first create downloads the model). What it bought there: Korean queries found many more matches (1 → 101) and a few better third-place hits ("prayers for someone who is grieving" → "Planning a Meaningful Service in Times of Grief"); the top two results barely changed, because keyword matches still lead at `alpha: 0.3`.
+
 ## Search analytics
 
 Include the beacon on every results page, and give result links a click token:

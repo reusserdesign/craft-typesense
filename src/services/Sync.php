@@ -98,12 +98,18 @@ class Sync extends Component
         $handles = $handle ? [$handle] : array_keys(Plugin::getInstance()->indexes->all());
 
         foreach ($handles as $h) {
-            Queue::push(new RebuildIndex(['handle' => $h]));
+            // Craft's default time-to-reserve is 5 minutes, which a rebuild with embeddings can pass
+            Queue::push(new RebuildIndex(['handle' => $h]), ttr: 3600);
         }
     }
 
     public function rebuild(IndexDefinition $def): int
     {
+        // Embedding models make a rebuild take minutes; a time-limit fatal can't be caught or cleaned up
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+
         // Saves during the import go to the old collection; replay them on the new one once it's live
         $startedAt = DateTimeHelper::now()->modify('-1 second');
 

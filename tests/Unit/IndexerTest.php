@@ -1,5 +1,7 @@
 <?php
 
+use reusser\typesense\tests\Support\InMemoryEngine;
+
 use craft\elements\Entry;
 use reusser\typesense\models\IndexDefinition;
 use reusser\typesense\services\Indexer;
@@ -131,6 +133,24 @@ it('drops the new collection and keeps the old one live when the import fails', 
         ->and($engine->getAlias('local_content'))->toBe($live)
         ->and(array_keys($engine->collections))->toBe([$live])
         ->and($engine->collections[$live])->toHaveCount(2);
+});
+
+it('cleans up when creating the collection fails partway', function () {
+    // A timeout while Typesense loads an embedding model: the collection exists, but the call threw
+    $engine = new class extends InMemoryEngine
+    {
+        public function createCollection(array $schema): void
+        {
+            parent::createCollection($schema);
+
+            throw new RuntimeException('timed out');
+        }
+    };
+    $engine->collections['local_content_old'] = [];
+    $engine->upsertAlias('local_content', 'local_content_old');
+
+    expect(fn () => (new Indexer($engine, 'local_'))->rebuild(contentDef(), docs(1)))->toThrow(RuntimeException::class, 'timed out')
+        ->and(array_keys($engine->collections))->toBe(['local_content_old']);
 });
 
 it('runs afterSwap once the alias points at the new collection', function () {

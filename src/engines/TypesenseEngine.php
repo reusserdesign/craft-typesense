@@ -8,29 +8,36 @@ use Typesense\Exceptions\ObjectNotFound;
 
 class TypesenseEngine implements EngineInterface
 {
+    /**
+     * @param  Client  $client  searches and single-document writes
+     * @param  Client|null  $bulkClient  collection creates and imports, with a longer timeout
+     */
     public function __construct(
         private readonly Client $client,
+        private readonly ?Client $bulkClient = null,
     ) {}
 
     /**
-     * @param  array{host: string, port: int|string, protocol: string, apiKey: string, timeout?: int}  $config
+     * @param  array{host: string, port: int|string, protocol: string, apiKey: string, timeout?: int, writeTimeout?: int}  $config
      */
     public static function create(array $config): self
     {
-        return new self(new Client([
+        $client = fn (int $timeout) => new Client([
             'api_key' => $config['apiKey'],
             'nodes' => [[
                 'host' => $config['host'],
                 'port' => (string) $config['port'],
                 'protocol' => $config['protocol'],
             ]],
-            'connection_timeout_seconds' => $config['timeout'] ?? 5,
-        ]));
+            'connection_timeout_seconds' => $timeout,
+        ]);
+
+        return new self($client($config['timeout'] ?? 5), $client($config['writeTimeout'] ?? 300));
     }
 
     public function createCollection(array $schema): void
     {
-        $this->client->collections->create($schema);
+        $this->_bulk()->collections->create($schema);
     }
 
     public function dropCollection(string $name): void
@@ -85,7 +92,7 @@ class TypesenseEngine implements EngineInterface
             return;
         }
 
-        $results = $this->client->collections[$collection]->documents->import($documents, ['action' => 'upsert']);
+        $results = $this->_bulk()->collections[$collection]->documents->import($documents, ['action' => 'upsert']);
 
         $failures = array_filter($results, fn (array $r) => !($r['success'] ?? false));
 
@@ -145,5 +152,10 @@ class TypesenseEngine implements EngineInterface
             $this->client->collections[$collection]->{$type}[$id]->delete();
         } catch (ObjectNotFound) {
         }
+    }
+
+    private function _bulk(): Client
+    {
+        return $this->bulkClient ?? $this->client;
     }
 }

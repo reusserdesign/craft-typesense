@@ -116,3 +116,21 @@ it('adds CP-edited rules to the config rules', function () {
         ->and($rules['overrides']['cfg-pin-easter']['includes'])->toBe([['id' => '9-1', 'position' => 1]])
         ->and($rules['overrides'])->toHaveKey('cfg-pin-give');
 });
+
+it('adds an auto-embedding field for semantic search', function () {
+    $def = IndexDefinition::fromConfig('content', validConfig(['semantic' => ['fields' => ['title']]]));
+
+    expect(collect($def->schema('x')['fields'])->firstWhere('name', 'embedding'))->toBe([
+        'name' => 'embedding',
+        'type' => 'float[]',
+        'embed' => ['from' => ['title'], 'model_config' => ['model_name' => 'ts/all-MiniLM-L12-v2']],
+    ]);
+});
+
+it('rejects semantic config that would fail at rebuild', function (array $semantic) {
+    IndexDefinition::fromConfig('content', validConfig(['semantic' => $semantic]));
+})->with([
+    'no fields' => [[]],
+    'unknown field' => [['fields' => ['nope']]],
+    'bad alpha' => [['fields' => ['title'], 'alpha' => 2]],
+])->throws(InvalidArgumentException::class);
