@@ -34,12 +34,13 @@ class Analytics extends Component
     /**
      * @return array<int, array{indexHandle: string, query: string, searches: int, found: int}>
      */
-    public function top(int $days = 30, int $limit = 25, bool $zeroOnly = false): array
+    public function top(int $days = 30, int $limit = 25, bool $zeroOnly = false, ?string $indexHandle = null, ?int $siteId = null): array
     {
         $query = (new Query)
             ->select(['indexHandle', 'query', 'searches' => 'COUNT(*)', 'found' => 'MAX([[found]])'])
             ->from(Install::SEARCHES)
             ->where(['>=', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))])
+            ->andFilterWhere(['indexHandle' => $indexHandle, 'siteId' => $siteId])
             ->groupBy(['indexHandle', 'query'])
             ->orderBy(['searches' => SORT_DESC, 'query' => SORT_ASC])
             ->limit($limit);

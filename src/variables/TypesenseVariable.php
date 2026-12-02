@@ -5,6 +5,7 @@ namespace reusser\typesense\variables;
 use Craft;
 use reusser\typesense\models\SearchResult;
 use reusser\typesense\Plugin;
+use reusser\typesense\support\PopularSearches;
 use reusser\typesense\support\QueryLog;
 
 /**
@@ -61,5 +62,28 @@ class TypesenseVariable
     public function clickToken(string $index, ?string $query, int $elementId, int $position): string
     {
         return QueryLog::signClick($index, (string) $query, $elementId, $position, Craft::$app->getConfig()->getGeneral()->securityKey);
+    }
+
+    /**
+     * Searches people often make on the current site that find something, for "Try searching for" links.
+     * Tops up from $fallback while there's little data.
+     *
+     * @param  string[]  $fallback
+     * @return string[]
+     */
+    public function popularSearches(string $index, int $limit = 4, array $fallback = [], int $days = 30): array
+    {
+        $plugin = Plugin::getInstance();
+        $siteId = (int) Craft::$app->getSites()->getCurrentSite()->id;
+        // Usually rendered on every page (a search modal), so cache the query for an hour
+        $rows = $plugin->getSettings()->analytics
+            ? Craft::$app->getCache()->getOrSet(
+                "typesense.popular.$index.$siteId.$days",
+                fn () => $plugin->analytics->top($days, 50, indexHandle: $index, siteId: $siteId),
+                3600,
+            )
+            : [];
+
+        return PopularSearches::pick($rows, $limit, $fallback);
     }
 }
