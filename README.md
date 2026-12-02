@@ -118,15 +118,17 @@ These use per-collection synonyms and overrides, which Typesense 29 has. Typesen
 
 ## Search analytics
 
-Include the beacon on the results page, on page 1:
+Include the beacon on every results page, and give result links a click token:
 
 ```twig
-{% if pageInfo.currentPage == 1 %}
-    {{ include('typesense/track', { index: 'content', query: keywords, result: typesense }) }}
-{% endif %}
+{{ include('typesense/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
+
+{% for result in pageEntries %}
+    <a href="{{ result.url }}" data-typesense-click="{{ craft.typesense.clickToken('content', keywords, result.id, pageInfo.first + loop.index0) }}">…</a>
+{% endfor %}
 ```
 
-It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Typesense lists the most searched queries and the ones with no results over 30 days, which are the candidates for synonyms, pins or new content. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Someone can still replay a token to inflate a real query's count, so treat counts as a guide.
+The search is logged on page 1 only; clicks on any page. It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Typesense lists, over 30 days: the most searched queries with their click-through rate and average clicked position; searches with no results; and searches that found results nobody clicked, which usually means the results are wrong. Each row links to the search tester and to a new synonym or pin. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Click tokens are signed per link, so a click can only be logged for an entry that search really returned, at its position. Someone can still replay a token to inflate a real query's numbers, so treat them as a guide.
 
 ## Console
 

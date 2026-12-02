@@ -58,10 +58,12 @@ class RulesController extends Controller
         $def = $this->_index($index);
 
         if ($rule === null) {
+            $prefill = trim((string) $this->request->getQueryParam('query'));
             $rule = $id ? Plugin::getInstance()->ruleStore->find($id) : [
                 'type' => $type,
-                'query' => $this->request->getQueryParam('query'),
-                'words' => [],
+                // A pin needs the query itself; a synonym starts from it as its first word
+                'query' => $type === 'pin' ? $prefill : null,
+                'words' => $type === 'synonym' && $prefill !== '' ? [$prefill] : [],
                 'pinIds' => [],
                 'hideIds' => [],
             ];

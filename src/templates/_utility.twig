@@ -44,14 +44,28 @@
     {% if topSearches is empty %}
         <p class="light">Nothing logged yet. Add <code>{{ "{{ include('typesense/track', {...}) }}" }}</code> to the search results template.</p>
     {% else %}
-        <div class="flex flex-nowrap" style="align-items: flex-start; gap: 24px;">
+        <h3>Most searched</h3>
+        <p class="light">Clicked: share of searches followed by a click on a result. Position: where the clicked result was, on average. Needs <code>data-typesense-click</code> on result links.</p>
+        <table class="data fullwidth">
+            <thead><tr><th>Query</th><th>Searches</th><th>Results</th><th>Clicked</th><th>Position</th></tr></thead>
+            <tbody>
+                {% for row in topSearches %}
+                    <tr>
+                        <td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
+                        <td>{{ (row.ctr * 100)|round }}%</td><td>{{ row.position ?? '—' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="flex flex-nowrap" style="align-items: flex-start; gap: 24px; margin-top: 24px;">
             {% for table in [
-                { title: 'Most searched', rows: topSearches },
                 { title: 'No results', rows: zeroSearches, note: 'Candidates for a synonym, a pin, or new content.' },
+                { title: 'Nobody clicked', rows: unclicked, note: 'Searched at least twice, found results, no clicks. The results are probably wrong; try a pin.' },
             ] %}
                 <div style="flex: 1;">
                     <h3>{{ table.title }}</h3>
-                    {% if table.note ?? false %}<p class="light">{{ table.note }}</p>{% endif %}
+                    <p class="light">{{ table.note }}</p>
                     {% if table.rows is empty %}
                         <p class="light">None.</p>
                     {% else %}
@@ -63,6 +77,7 @@
                                         <td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
                                         {% if canEditRules %}
                                             <td class="thin nowrap">
+                                                <a href="{{ cpUrl("typesense/#{row.indexHandle}", { q: row.query }) }}">Test</a> ·
                                                 <a href="{{ cpUrl("typesense/#{row.indexHandle}/synonym/new", { query: row.query }) }}">Synonym</a> ·
                                                 <a href="{{ cpUrl("typesense/#{row.indexHandle}/pin/new", { query: row.query }) }}">Pin</a>
                                             </td>

@@ -10,16 +10,20 @@ class Install extends Migration
 
     public const RULES = '{{%typesense_rules}}';
 
+    public const CLICKS = '{{%typesense_clicks}}';
+
     public function safeUp(): bool
     {
         $this->createSearchesTable();
         $this->createRulesTable();
+        $this->createClicksTable();
 
         return true;
     }
 
     public function safeDown(): bool
     {
+        $this->dropTableIfExists(self::CLICKS);
         $this->dropTableIfExists(self::RULES);
         $this->dropTableIfExists(self::SEARCHES);
 
@@ -67,5 +71,28 @@ class Install extends Migration
             'uid' => $this->uid(),
         ]);
         $this->createIndex(null, self::RULES, ['indexHandle', 'type']);
+    }
+
+    /**
+     * Which result people clicked for a query, and at what position. Like searches, no visitor data.
+     */
+    public function createClicksTable(): void
+    {
+        if ($this->db->tableExists(self::CLICKS)) {
+            return;
+        }
+
+        $this->createTable(self::CLICKS, [
+            'id' => $this->primaryKey(),
+            'indexHandle' => $this->string(64)->notNull(),
+            'siteId' => $this->integer()->notNull(),
+            'query' => $this->string(100)->notNull(),
+            'elementId' => $this->integer()->notNull(),
+            'position' => $this->smallInteger()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+        ]);
+        $this->createIndex(null, self::CLICKS, ['dateCreated', 'indexHandle']);
+        $this->createIndex(null, self::CLICKS, ['query']);
+        $this->addForeignKey(null, self::CLICKS, ['siteId'], '{{%sites}}', ['id'], 'CASCADE');
     }
 }

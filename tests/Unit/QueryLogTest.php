@@ -34,3 +34,23 @@ it('rejects tampered or foreign tokens', function (string $token) {
     'garbage' => ['nope'],
     'empty' => [''],
 ]);
+
+it('round-trips a signed click', function () {
+    $token = QueryLog::signClick('content', 'Easter', 42, 3, 'secret');
+
+    expect(QueryLog::verifyClick($token, 'secret'))->toBe(['index' => 'content', 'q' => 'Easter', 'elementId' => 42, 'position' => 3])
+        ->and(QueryLog::verifyClick($token, 'other'))->toBeNull();
+});
+
+it('keeps search and click tokens apart', function () {
+    expect(QueryLog::verifyClick(QueryLog::sign('content', 'easter', 5, 'secret'), 'secret'))->toBeNull()
+        ->and(QueryLog::verify(QueryLog::signClick('content', 'easter', 5, 1, 'secret'), 'secret'))->toBeNull();
+});
+
+it('still accepts search tokens from 1.2 pages', function () {
+    // Made by the 1.2 code: base64url(json) . base64url(hmac)
+    $body = rtrim(strtr(base64_encode('["content","easter",722]'), '+/', '-_'), '=');
+    $token = $body . '.' . rtrim(strtr(base64_encode(hash_hmac('sha256', $body, 'secret', true)), '+/', '-_'), '=');
+
+    expect(QueryLog::verify($token, 'secret'))->toBe(['index' => 'content', 'q' => 'easter', 'found' => 722]);
+});

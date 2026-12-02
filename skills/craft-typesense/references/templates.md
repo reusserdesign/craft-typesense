@@ -27,9 +27,10 @@ Template code from umc1125. Rename the index (`content`), sections and translati
     {% endif %}
 
     {% paginate results as pageInfo, pageEntries %}
+    {{ include('typesense/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
     {% for result in pageEntries %}
         {% set snippet = typesense.safeHighlight(result.id, 'summary') ?? typesense.safeHighlight(result.id, 'content') %}
-        <h3><a href="{{ result.url }}">{{ result.title }}</a></h3>
+        <h3><a href="{{ result.url }}"{% if typesense.error is null %} data-typesense-click="{{ craft.typesense.clickToken('content', keywords, result.id, pageInfo.first + loop.index0) }}"{% endif %}>{{ result.title }}</a></h3>
         {% if snippet %}<p>{{ snippet }}</p>{% endif %}
     {% endfor %}
 {% endif %}

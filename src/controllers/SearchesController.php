@@ -14,7 +14,7 @@ use yii\web\Response;
  */
 class SearchesController extends Controller
 {
-    protected array|int|bool $allowAnonymous = ['track'];
+    protected array|int|bool $allowAnonymous = ['track', 'click'];
 
     public $enableCsrfValidation = false;
 
@@ -31,6 +31,27 @@ class SearchesController extends Controller
                 (int) Craft::$app->getSites()->getCurrentSite()->id,
                 $search['q'],
                 $search['found'],
+            );
+        }
+
+        $this->response->setStatusCode(204);
+
+        return $this->response;
+    }
+
+    public function actionClick(): Response
+    {
+        $this->requirePostRequest();
+        $plugin = Plugin::getInstance();
+        $click = QueryLog::verifyClick((string) $this->request->getBodyParam('token'), Craft::$app->getConfig()->getGeneral()->securityKey);
+
+        if ($click !== null && $plugin->getSettings()->analytics && isset($plugin->indexes->all()[$click['index']])) {
+            $plugin->analytics->logClick(
+                $click['index'],
+                (int) Craft::$app->getSites()->getCurrentSite()->id,
+                $click['q'],
+                $click['elementId'],
+                $click['position'],
             );
         }
 

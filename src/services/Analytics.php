@@ -7,6 +7,7 @@ use craft\db\Query;
 use craft\helpers\Db;
 use DateTime;
 use reusser\typesense\migrations\Install;
+use reusser\typesense\support\ClickStats;
 use reusser\typesense\support\QueryLog;
 
 /**
@@ -55,8 +56,49 @@ class Analytics extends Component
         ], $query->all());
     }
 
+    public function logClick(string $indexHandle, int $siteId, ?string $query, int $elementId, int $position): void
+    {
+        $query = QueryLog::normalize($query);
+        if ($query === null || $elementId < 1 || $position < 1) {
+            return;
+        }
+
+        Db::insert(Install::CLICKS, [
+            'indexHandle' => $indexHandle,
+            'siteId' => $siteId,
+            'query' => $query,
+            'elementId' => $elementId,
+            'position' => min($position, 32767),
+            'dateCreated' => Db::prepareDateForDb(new DateTime),
+        ]);
+    }
+
+    /**
+     * Most searched queries with click-through rate and average clicked position.
+     *
+     * @return array<int, array{indexHandle: string, query: string, searches: int, found: int, clicks: int, ctr: float, position: float|null}>
+     */
+    public function withClicks(int $days = 30, int $limit = 200): array
+    {
+        $clicks = (new Query)
+            ->select(['indexHandle', 'query', 'clicks' => 'COUNT(*)', 'position' => 'AVG([[position]])'])
+            ->from(Install::CLICKS)
+            ->where(['>=', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))])
+            ->groupBy(['indexHandle', 'query'])
+            ->all();
+
+        return ClickStats::merge($this->top($days, $limit), array_map(fn (array $row) => [
+            'indexHandle' => (string) $row['indexHandle'],
+            'query' => (string) $row['query'],
+            'clicks' => (int) $row['clicks'],
+            'position' => (float) $row['position'],
+        ], $clicks));
+    }
+
     public function prune(int $days): void
     {
-        Db::delete(Install::SEARCHES, ['<', 'dateCreated', Db::prepareDateForDb(new DateTime("-$days days"))]);
+        $before = Db::prepareDateForDb(new DateTime("-$days days"));
+        Db::delete(Install::SEARCHES, ['<', 'dateCreated', $before]);
+        Db::delete(Install::CLICKS, ['<', 'dateCreated', $before]);
     }
 }

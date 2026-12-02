@@ -1,14 +1,34 @@
 {#
- # Logs this search for Utilities → Typesense. Include once on the results page, on page 1 only:
- #   {% if pageInfo.currentPage == 1 %}{{ include('typesense/track', { index: 'content', query: keywords, result: typesense }) }}{% endif %}
+ # Search analytics for Utilities → Typesense. Include once on every results page:
+ #   {{ include('typesense/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
+ # Logs the search on page 1, and clicks on any link with data-typesense-click (see craft.typesense.clickToken()).
  # Runs in the browser, so it still counts when Blitz serves the page from cache.
  #}
+
 {% if query|trim|length > 1 and result.error is null %}
+
     <script>
         (function () {
-            var data = new FormData();
-            data.append('token', {{ craft.typesense.trackToken(index, query, result.total)|json_encode|raw }});
-            navigator.sendBeacon && navigator.sendBeacon({{ actionUrl('typesense/searches/track')|json_encode|raw }}, data);
+            if (!navigator.sendBeacon) return;
+            function send(url, token) {
+                var data = new FormData();
+                data.append('token', token);
+                navigator.sendBeacon(url, data);
+            }
+            {% if (page ?? 1) == 1 %}
+                send({{ actionUrl('typesense/searches/track')|json_encode|raw }}, {{ craft.typesense.trackToken(index, query, result.total)|json_encode|raw }});
+            {% endif %}
+            if (window.typesenseClicks) return;
+            window.typesenseClicks = true;
+            function onClick(event) {
+                var link = event.target.closest && event.target.closest('[data-typesense-click]');
+                if (link && (event.type === 'click' || event.button === 1)) {
+                    send({{ actionUrl('typesense/searches/click')|json_encode|raw }}, link.getAttribute('data-typesense-click'));
+                }
+            }
+            document.addEventListener('click', onClick);
+            document.addEventListener('auxclick', onClick);
         })();
     </script>
+
 {% endif %}

@@ -53,4 +53,13 @@ class TypesenseVariable
     {
         return QueryLog::sign($index, (string) $query, $found, Craft::$app->getConfig()->getGeneral()->securityKey);
     }
+
+    /**
+     * Signed token for a result link: `data-typesense-click="{{ craft.typesense.clickToken('content', keywords, entry.id, position) }}"`.
+     * The typesense/track partial sends it when the link is clicked. Position starts at 1.
+     */
+    public function clickToken(string $index, ?string $query, int $elementId, int $position): string
+    {
+        return QueryLog::signClick($index, (string) $query, $elementId, $position, Craft::$app->getConfig()->getGeneral()->securityKey);
+    }
 }
