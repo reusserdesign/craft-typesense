@@ -6,6 +6,7 @@ use Closure;
 use craft\base\ElementInterface;
 use craft\elements\db\ElementQueryInterface;
 use InvalidArgumentException;
+use reusser\typesense\support\Ranking;
 use reusser\typesense\support\RuleRows;
 use reusser\typesense\support\Rules;
 
@@ -122,7 +123,14 @@ final class IndexDefinition
      */
     public function transform(ElementInterface $element): array|false|null
     {
-        return ($this->transformer)($element);
+        $document = ($this->transformer)($element);
+
+        $rank = is_array($document) ? Ranking::rankScore($this->ranking, $document) : null;
+        if ($rank !== null) {
+            $document[Ranking::RANK_FIELD] = $rank;
+        }
+
+        return $document;
     }
 
     /**
@@ -137,6 +145,10 @@ final class IndexDefinition
             if (!in_array($field['name'], $declared, true)) {
                 $schema['fields'][] = $field;
             }
+        }
+
+        if (Ranking::combines($this->ranking) && !in_array(Ranking::RANK_FIELD, $declared, true)) {
+            $schema['fields'][] = ['name' => Ranking::RANK_FIELD, 'type' => 'int64', 'sort' => true, 'optional' => true];
         }
 
         // Typesense embeds these fields itself with a built-in model, on import and on each query

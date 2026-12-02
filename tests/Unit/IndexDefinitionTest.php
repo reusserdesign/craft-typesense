@@ -134,3 +134,14 @@ it('rejects semantic config that would fail at rebuild', function (array $semant
     'unknown field' => [['fields' => ['nope']]],
     'bad alpha' => [['fields' => ['title'], 'alpha' => 2]],
 ])->throws(InvalidArgumentException::class);
+
+it('adds the combined rank field when ranking has priority and recency', function () {
+    $def = IndexDefinition::fromConfig('content', validConfig([
+        'transformer' => fn ($e) => ['title' => 'x', 'priority' => 3, 'postDate' => 1700000000],
+        'ranking' => ['priority' => 'priority', 'recency' => 'postDate'],
+    ]));
+
+    expect(collect($def->schema('x')['fields'])->firstWhere('name', 'rankScore'))->toBe(['name' => 'rankScore', 'type' => 'int64', 'sort' => true, 'optional' => true])
+        ->and($def->transform($this->createMock(craft\base\ElementInterface::class))['rankScore'])->toBe(3 * 10_000_000_000 + 1700000000)
+        ->and(collect(IndexDefinition::fromConfig('content', validConfig())->schema('x')['fields'])->firstWhere('name', 'rankScore'))->toBeNull();
+});

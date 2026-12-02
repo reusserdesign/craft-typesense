@@ -82,6 +82,7 @@ Each index gets sensible ranking by default, with no config:
 - `text_match_type: sum_score`, so a term matching in several fields beats one matching in only one
 - field weights from the `queryBy` order (4,2,1…), so a title match beats a body match
 - typo matches always included. The Typesense default only adds them when there are under 100 results, which made a filtered search find more than an unfiltered one.
+- no typos on numbers. Otherwise "2026" matches every year from 2020 to 2029, and old pages rank with new ones.
 
 Optional `ranking` keys:
 
@@ -89,7 +90,7 @@ Optional `ranking` keys:
 |---|---|
 | `weights` | explicit weights, e.g. `[10, 3, 1]` |
 | `priority` | a sortable field that breaks ties first, e.g. a section priority |
-| `recency` | a sortable date field that breaks ties next |
+| `recency` | a sortable date field that breaks ties next. With `priority` too, both go into one indexed `rankScore` field (priority × 10¹⁰ + timestamp), because Typesense allows only three sort fields and recency used to get dropped when `preferLanguage` was on. Needs a rebuild. |
 | `preferLanguage` | a language code ranked first when the query is in Latin script (`'en'`) |
 | `languageField` | the field `preferLanguage` checks (default `language`) |
 
