@@ -2,81 +2,92 @@
 
 namespace reusser\typesense\engines;
 
+use reusser\typesense\models\IndexDefinition;
+
 /**
- * The slice of the Typesense API the plugin depends on.
+ * A search backend. Everything the plugin needs from one, in plugin terms: an "index" is the engine's
+ * collection/index; an "alias" is the stable name the site searches, which a rebuild points at a fresh index.
+ *
+ * Search responses use one shape whatever the engine:
+ *   found: int
+ *   hits: [{document: {elementId: int}, highlight: {field: {snippet: string, matched_tokens: string[]}}}]
+ *   facet_counts: [{field_name: string, counts: [{value: string, count: int}]}]
+ *   error?: string
+ *
+ * Rules use one shape too (see support\Rules): synonyms `{root?: string, synonyms: string[]}` and pins
+ * `{rule: {query: string}, includes?: [{id, position}], excludes?: [{id}]}`, keyed by id.
  */
 interface EngineInterface
 {
+    public const TYPESENSE = 'typesense';
+
+    public const MEILISEARCH = 'meilisearch';
+
+    /** Handles that may key engine-specific `params`. */
+    public const HANDLES = [self::TYPESENSE, self::MEILISEARCH, 'algolia', 'elasticsearch', 'opensearch'];
+
+    public function handle(): string;
+
+    public function capabilities(): Capabilities;
+
     /**
-     * @param  array<string, mixed>  $schema
+     * Server version, for the utility page. Null when unknown.
      */
-    public function createCollection(array $schema): void;
+    public function version(): ?string;
 
-    public function dropCollection(string $name): void;
+    public function createIndex(string $name, IndexDefinition $index): void;
 
-    public function collectionExists(string $name): bool;
+    public function dropIndex(string $name): void;
+
+    public function indexExists(string $name): bool;
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<string, int>  index name => document count
      */
-    public function listCollections(): array;
+    public function documentCounts(): array;
 
-    public function upsertAlias(string $alias, string $collection): void;
+    /**
+     * Points $alias at $index and removes whatever it pointed at before.
+     */
+    public function swap(string $alias, string $index): void;
 
-    public function getAlias(string $alias): ?string;
+    /**
+     * The index an alias serves, or null before the first build.
+     */
+    public function resolve(string $alias): ?string;
 
-    public function deleteAlias(string $alias): void;
+    /**
+     * Removes an alias and the index behind it.
+     */
+    public function flush(string $alias): void;
 
     /**
      * @param  array<int, array<string, mixed>>  $documents
      */
-    public function import(string $collection, array $documents): void;
+    public function import(string $index, array $documents): void;
 
     /**
      * @param  array<string, mixed>  $document
      */
-    public function upsert(string $collection, array $document): void;
+    public function upsert(string $index, array $document): void;
 
-    public function delete(string $collection, string $id): void;
+    public function delete(string $index, string $id): void;
 
     /**
-     * Every document id in a collection.
-     *
      * @return string[]
      */
-    public function documentIds(string $collection): array;
+    public function documentIds(string $index): array;
 
     /**
-     * @param  array<string, mixed>  $params
-     * @return array<string, mixed>
+     * @return array<string, mixed>  the response shape above
      */
-    public function search(string $collection, array $params): array;
+    public function search(string $index, SearchRequest $request): array;
 
     /**
-     * Runs several searches against one collection in one request. Responses come back in the same order;
-     * a failed search has an `error` key.
+     * Makes the index's config rules (ids starting Rules::PREFIX) match $rules. Rules added by other means are
+     * kept where the engine can tell them apart.
      *
-     * @param  array<int, array<string, mixed>>  $searches
-     * @return array<int, array<string, mixed>>
+     * @param  array{synonyms?: array<string, array<string, mixed>>, overrides?: array<string, array<string, mixed>>}  $rules
      */
-    public function multiSearch(string $collection, array $searches): array;
-
-    /**
-     * Ids of a collection's synonyms or overrides.
-     *
-     * @param  'synonyms'|'overrides'  $type
-     * @return string[]
-     */
-    public function rules(string $collection, string $type): array;
-
-    /**
-     * @param  'synonyms'|'overrides'  $type
-     * @param  array<string, mixed>  $rule
-     */
-    public function upsertRule(string $collection, string $type, string $id, array $rule): void;
-
-    /**
-     * @param  'synonyms'|'overrides'  $type
-     */
-    public function deleteRule(string $collection, string $type, string $id): void;
+    public function syncRules(string $index, array $rules): void;
 }

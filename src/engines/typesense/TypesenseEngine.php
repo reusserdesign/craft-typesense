@@ -1,11 +1,18 @@
 <?php
 
-namespace reusser\typesense\engines;
+namespace reusser\typesense\engines\typesense;
 
+use reusser\typesense\engines\Capabilities;
+use reusser\typesense\engines\EngineInterface;
+use reusser\typesense\engines\SearchRequest;
+use reusser\typesense\models\IndexDefinition;
+use reusser\typesense\support\Rules;
 use reusser\typesense\support\ServerVersion;
 use RuntimeException;
 use Typesense\Client;
+use Typesense\CurationSet;
 use Typesense\Exceptions\ObjectNotFound;
+use Typesense\SynonymSet;
 
 class TypesenseEngine implements EngineInterface
 {
@@ -43,7 +50,32 @@ class TypesenseEngine implements EngineInterface
         return new self($client($config['timeout'] ?? 5), $client($config['writeTimeout'] ?? 300));
     }
 
-    public function createCollection(array $schema): void
+    public function handle(): string
+    {
+        return self::TYPESENSE;
+    }
+
+    public function capabilities(): Capabilities
+    {
+        return new Capabilities;
+    }
+
+    public function version(): ?string
+    {
+        $version = (string) ($this->client->debug->retrieve()['version'] ?? '');
+
+        return $version === '' ? null : $version;
+    }
+
+    public function createIndex(string $name, IndexDefinition $index): void
+    {
+        $this->_createCollection($index->schema($name));
+    }
+
+    /**
+     * @param  array<string, mixed>  $schema
+     */
+    private function _createCollection(array $schema): void
     {
         if ($this->_usesSets()) {
             // Typesense 30+: each collection gets its own synonym and curation set, linked at creation
@@ -59,7 +91,7 @@ class TypesenseEngine implements EngineInterface
         $this->_bulk()->collections->create($schema);
     }
 
-    public function dropCollection(string $name): void
+    public function dropIndex(string $name): void
     {
         try {
             $this->client->collections[$name]->delete();
@@ -78,7 +110,7 @@ class TypesenseEngine implements EngineInterface
         }
     }
 
-    public function collectionExists(string $name): bool
+    public function indexExists(string $name): bool
     {
         try {
             $this->client->collections[$name]->retrieve();
@@ -89,17 +121,17 @@ class TypesenseEngine implements EngineInterface
         }
     }
 
-    public function listCollections(): array
+    public function documentCounts(): array
     {
-        return $this->client->collections->retrieve();
+        return array_column($this->client->collections->retrieve(), 'num_documents', 'name');
     }
 
-    public function upsertAlias(string $alias, string $collection): void
+    private function _upsertAlias(string $alias, string $collection): void
     {
         $this->client->aliases->upsert($alias, ['collection_name' => $collection]);
     }
 
-    public function getAlias(string $alias): ?string
+    public function resolve(string $alias): ?string
     {
         try {
             return $this->client->aliases[$alias]->retrieve()['collection_name'] ?? null;
@@ -108,7 +140,7 @@ class TypesenseEngine implements EngineInterface
         }
     }
 
-    public function deleteAlias(string $alias): void
+    private function _deleteAlias(string $alias): void
     {
         try {
             $this->client->aliases[$alias]->delete();
@@ -116,13 +148,13 @@ class TypesenseEngine implements EngineInterface
         }
     }
 
-    public function import(string $collection, array $documents): void
+    public function import(string $index, array $documents): void
     {
         if ($documents === []) {
             return;
         }
 
-        $results = $this->_bulk()->collections[$collection]->documents->import($documents, ['action' => 'upsert']);
+        $results = $this->_bulk()->collections[$index]->documents->import($documents, ['action' => 'upsert']);
 
         $failures = array_filter($results, fn (array $r) => !($r['success'] ?? false));
 
@@ -137,22 +169,22 @@ class TypesenseEngine implements EngineInterface
         }
     }
 
-    public function upsert(string $collection, array $document): void
+    public function upsert(string $index, array $document): void
     {
-        $this->client->collections[$collection]->documents->upsert($document);
+        $this->client->collections[$index]->documents->upsert($document);
     }
 
-    public function delete(string $collection, string $id): void
+    public function delete(string $index, string $id): void
     {
         try {
-            $this->client->collections[$collection]->documents[$id]->delete();
+            $this->client->collections[$index]->documents[$id]->delete();
         } catch (ObjectNotFound) {
         }
     }
 
-    public function documentIds(string $collection): array
+    public function documentIds(string $index): array
     {
-        $jsonl = $this->_bulk()->collections[$collection]->documents->export(['include_fields' => 'id']);
+        $jsonl = $this->_bulk()->collections[$index]->documents->export(['include_fields' => 'id']);
         $ids = [];
 
         foreach (explode("\n", $jsonl) as $line) {
@@ -165,12 +197,65 @@ class TypesenseEngine implements EngineInterface
         return $ids;
     }
 
-    public function search(string $collection, array $params): array
+    public function search(string $index, SearchRequest $request): array
     {
-        return $this->client->collections[$collection]->documents->search($params);
+        $plan = TypesenseQuery::plan($request);
+
+        $responses = count($plan['searches']) === 1
+            ? [$this->client->collections[$index]->documents->search($plan['searches'][0])]
+            : $this->_multiSearch($index, $plan['searches']);
+
+        return TypesenseQuery::combine($plan, $responses);
     }
 
-    public function multiSearch(string $collection, array $searches): array
+    public function swap(string $alias, string $index): void
+    {
+        $previous = $this->resolve($alias);
+
+        // A real collection named like the alias would shadow it
+        if ($previous === null && $this->indexExists($alias)) {
+            $this->dropIndex($alias);
+        }
+
+        $this->_upsertAlias($alias, $index);
+
+        if ($previous !== null && $previous !== $index) {
+            $this->dropIndex($previous);
+        }
+    }
+
+    public function flush(string $alias): void
+    {
+        $collection = $this->resolve($alias);
+
+        if ($collection !== null) {
+            $this->_deleteAlias($alias);
+            $this->dropIndex($collection);
+        }
+
+        $this->dropIndex($alias);
+    }
+
+    public function syncRules(string $index, array $rules): void
+    {
+        foreach (self::RULE_TYPES as $type) {
+            $wanted = $rules[$type] ?? [];
+
+            foreach (Rules::stale($this->_rules($index, $type), $wanted) as $id) {
+                $this->_deleteRule($index, $type, $id);
+            }
+
+            foreach ($wanted as $id => $rule) {
+                $this->_upsertRule($index, $type, $id, $rule);
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $searches
+     * @return array<int, array<string, mixed>>
+     */
+    private function _multiSearch(string $collection, array $searches): array
     {
         $response = $this->client->multiSearch->perform([
             'searches' => array_map(fn (array $search) => ['collection' => $collection] + $search, $searches),
@@ -179,7 +264,11 @@ class TypesenseEngine implements EngineInterface
         return $response['results'] ?? [];
     }
 
-    public function rules(string $collection, string $type): array
+    /**
+     * @param  'synonyms'|'overrides'  $type
+     * @return string[]
+     */
+    private function _rules(string $collection, string $type): array
     {
         if (!$this->_usesSets()) {
             $response = $this->client->collections[$collection]->{$type}->retrieve();
@@ -196,7 +285,11 @@ class TypesenseEngine implements EngineInterface
         return array_column($items['items'] ?? $items, 'id');
     }
 
-    public function upsertRule(string $collection, string $type, string $id, array $rule): void
+    /**
+     * @param  'synonyms'|'overrides'  $type
+     * @param  array<string, mixed>  $rule
+     */
+    private function _upsertRule(string $collection, string $type, string $id, array $rule): void
     {
         if (!$this->_usesSets()) {
             $this->client->collections[$collection]->{$type}->upsert($id, $rule);
@@ -208,7 +301,10 @@ class TypesenseEngine implements EngineInterface
         $this->_set($type, $set)->getItems()[$id]->upsert($rule);
     }
 
-    public function deleteRule(string $collection, string $type, string $id): void
+    /**
+     * @param  'synonyms'|'overrides'  $type
+     */
+    private function _deleteRule(string $collection, string $type, string $id): void
     {
         try {
             if ($this->_usesSets()) {
@@ -222,7 +318,7 @@ class TypesenseEngine implements EngineInterface
 
     private function _usesSets(): bool
     {
-        return $this->_sets ??= ServerVersion::usesSets((string) ($this->client->debug->retrieve()['version'] ?? ''));
+        return $this->_sets ??= ServerVersion::usesSets((string) $this->version());
     }
 
     /**
@@ -232,7 +328,7 @@ class TypesenseEngine implements EngineInterface
      */
     private function _setName(string $collection, string $type): string
     {
-        return ServerVersion::setName($this->getAlias($collection) ?? $collection, $type);
+        return ServerVersion::setName($this->resolve($collection) ?? $collection, $type);
     }
 
     /**
@@ -243,7 +339,7 @@ class TypesenseEngine implements EngineInterface
      */
     private function _readySet(string $collection, string $type): string
     {
-        $real = $this->getAlias($collection) ?? $collection;
+        $real = $this->resolve($collection) ?? $collection;
         $set = ServerVersion::setName($real, $type);
 
         if (isset($this->_readySets[$set])) {
@@ -270,7 +366,7 @@ class TypesenseEngine implements EngineInterface
     /**
      * @param  'synonyms'|'overrides'  $type
      */
-    private function _set(string $type, string $name): \Typesense\SynonymSet|\Typesense\CurationSet
+    private function _set(string $type, string $name): SynonymSet|CurationSet
     {
         return $type === 'synonyms' ? $this->client->synonymSets[$name] : $this->client->curationSets[$name];
     }

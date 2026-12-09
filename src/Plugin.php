@@ -18,7 +18,8 @@ use craft\services\Utilities;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
-use reusser\typesense\engines\TypesenseEngine;
+use reusser\typesense\engines\Engines;
+use reusser\typesense\events\RegisterEnginesEvent;
 use reusser\typesense\models\Settings;
 use reusser\typesense\services\Analytics;
 use reusser\typesense\services\Indexer;
@@ -50,6 +51,9 @@ class Plugin extends BasePlugin
 
     public const PERMISSION_RULES = 'typesense-manageRules';
 
+    /** Lets other packages add search engines; see RegisterEnginesEvent. */
+    public const EVENT_REGISTER_ENGINES = 'registerEngines';
+
     /**
      * @return array<string, mixed>
      */
@@ -65,8 +69,11 @@ class Plugin extends BasePlugin
                 'indexer' => function () {
                     $settings = self::getInstance()->getSettings();
 
+                    $event = new RegisterEnginesEvent(['engines' => Engines::defaults()]);
+                    Event::trigger(self::class, self::EVENT_REGISTER_ENGINES, $event);
+
                     return new Indexer(
-                        TypesenseEngine::create($settings->connection()),
+                        Engines::make($settings->engineHandle(), $settings, $event->engines),
                         $settings->prefix(),
                         $settings->batchSize,
                     );

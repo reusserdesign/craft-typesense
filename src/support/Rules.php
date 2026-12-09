@@ -77,6 +77,22 @@ final class Rules
         return $rules;
     }
 
+    /**
+     * Ids of config rules the engine has that config no longer wants. Rules without the prefix were added by
+     * hand and stay.
+     *
+     * @param  string[]  $existing
+     * @param  array<string, mixed>  $wanted  id => rule
+     * @return string[]
+     */
+    public static function stale(array $existing, array $wanted): array
+    {
+        return array_values(array_filter(
+            $existing,
+            fn (string $id) => str_starts_with($id, self::PREFIX) && !isset($wanted[$id]),
+        ));
+    }
+
     private static function _term(string $term): string
     {
         return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $term)));

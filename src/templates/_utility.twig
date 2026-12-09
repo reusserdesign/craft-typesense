@@ -1,11 +1,12 @@
 {% if error %}
     <div class="readable">
-        <p class="error">Can’t reach Typesense: {{ error }}</p>
-        <p>Check <code>TYPESENSE_*</code> in <code>.env</code>.</p>
+        <p class="error">Can’t reach the search engine ({{ engine }}): {{ error }}</p>
+        <p>Check the connection settings in <code>.env</code>.</p>
     </div>
 {% elseif rows is empty %}
     <p>No indexes configured. Add them to <code>config/typesense.php</code>.</p>
 {% else %}
+    <p class="light">Engine: {{ engine }}</p>
     <table class="data fullwidth">
         <thead>
             <tr>

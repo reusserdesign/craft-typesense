@@ -10,6 +10,9 @@ use craft\helpers\App;
  */
 class Settings extends Model
 {
+    /** Search engine handle: `typesense` (default) or one added by Plugin::EVENT_REGISTER_ENGINES. */
+    public string $engine = '$SEARCH_ENGINE';
+
     public string $host = '$TYPESENSE_HOST';
 
     public string $port = '$TYPESENSE_PORT';
@@ -55,6 +58,13 @@ class Settings extends Model
             'timeout' => $this->timeout,
             'writeTimeout' => $this->writeTimeout,
         ];
+    }
+
+    public function engineHandle(): string
+    {
+        $engine = App::parseEnv($this->engine);
+
+        return is_string($engine) && $engine !== '' && !str_starts_with($engine, '$') ? strtolower($engine) : 'typesense';
     }
 
     public function prefix(): string

@@ -30,6 +30,7 @@ class TypesenseUtility extends Utility
         $plugin = Plugin::getInstance();
         $rows = [];
         $error = null;
+        $engineLabel = $plugin->getSettings()->engineHandle();
         $withClicks = $plugin->analytics->withClicks();
         $topSearches = array_slice($withClicks, 0, 25);
         $unclicked = array_slice(ClickStats::unclicked($withClicks), 0, 25);
@@ -37,11 +38,12 @@ class TypesenseUtility extends Utility
 
         try {
             $engine = $plugin->indexer->engine();
-            $counts = array_column($engine->listCollections(), 'num_documents', 'name');
+            $engineLabel = trim($engine->handle() . ' ' . ($engine->version() ?? ''));
+            $counts = $engine->documentCounts();
 
             foreach ($plugin->indexes->all() as $def) {
                 $alias = $plugin->indexer->collectionName($def);
-                $collection = $engine->getAlias($alias);
+                $collection = $engine->resolve($alias);
                 $drift = $collection ? $plugin->sync->drift($def) : null;
                 $rows[] = [
                     'handle' => $def->handle,
@@ -61,6 +63,7 @@ class TypesenseUtility extends Utility
         return Craft::$app->getView()->renderTemplate('typesense/_utility', [
             'rows' => $rows,
             'error' => $error,
+            'engine' => $engineLabel,
             'topSearches' => $topSearches,
             'zeroSearches' => $zeroSearches,
             'unclicked' => $unclicked,

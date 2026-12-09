@@ -164,12 +164,12 @@ class IndexController extends Controller
     public function actionList(): int
     {
         $plugin = Plugin::getInstance();
-        $collections = array_column($plugin->indexer->engine()->listCollections(), 'num_documents', 'name');
+        $collections = $plugin->indexer->engine()->documentCounts();
         $rows = [];
 
         foreach ($plugin->indexes->all() as $def) {
             $alias = $plugin->indexer->collectionName($def);
-            $collection = $plugin->indexer->engine()->getAlias($alias);
+            $collection = $plugin->indexer->engine()->resolve($alias);
             $rows[] = [$def->handle, $alias, $collection ?? '—', $collection ? ($collections[$collection] ?? 0) : '—'];
         }
 
