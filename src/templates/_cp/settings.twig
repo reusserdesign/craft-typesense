@@ -1,16 +1,15 @@
 {% extends 'site-search/_cp/_layout' %}
+{% import 'site-search/_cp/_macros' as m %}
 {% set title = 'Settings' %}
 {% set selectedSubnavItem = 'settings' %}
 
 {% block actionButton %}
-    <form method="post">
-        {{ csrfInput() }}{{ actionInput('site-search/cp/test-connection') }}
-        <button type="submit" class="btn submit">Test connection</button>
-    </form>
+    <button type="button" class="btn" id="ss-test-connection">Test connection</button>
 {% endblock %}
 
 {% block content %}
-    <p class="light">Read-only. Change these in <code>.env</code> and <code>config/site-search.php</code>.</p>
+    {{ m.intro('How search is set up on this site. A developer changes these in .env and config/site-search.php, so they’re read-only here.') }}
+    <div id="ss-connection" class="ss-notice hidden" role="status"></div>
 
     <h2>Engine</h2>
     <table class="data fullwidth">
@@ -19,24 +18,25 @@
             <tr><th class="thin nowrap">Index prefix</th><td>{% if prefix %}<code>{{ prefix }}</code>{% else %}<span class="light">none</span>{% endif %}</td></tr>
             {% for prop, item in env %}
                 <tr>
-                    <th class="thin nowrap">{{ prop }}</th>
+                    {% set short = prop|replace({ meilisearch: '', opensearch: '', elasticsearch: '' })|lower %}
+                    <th class="thin nowrap">{{ { host: 'Server', port: 'Port', protocol: 'Protocol', apikey: 'API key', url: 'URL', username: 'Username', password: 'Password' }[short] ?? prop }}</th>
                     <td>
-                        {% if item.env %}<code>{{ item.env }}</code>{% else %}<span class="light">config file</span>{% endif %}
-                        {% if item.set %}<span class="status green" style="margin-left: 8px;"></span>set{% else %}<span class="status" style="margin-left: 8px;"></span><span class="light">not set</span>{% endif %}
+                        {% if item.set %}<span class="status green"></span>{% else %}<span class="status"></span>{% endif %}
+                        {% if item.env %}<code>{{ item.env }}</code>{% if not item.set %} <span class="light">not set</span>{% endif %}{% elseif item.set %}Set in config file{% else %}<span class="light">Not set</span>{% endif %}
                     </td>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 
-    <h2>Behavior</h2>
+    <h2>How it runs</h2>
     <table class="data fullwidth">
         <tbody>
-            <tr><th class="thin nowrap">Sync on save</th><td>{{ settings.sync ? 'On' : 'Off' }}</td></tr>
-            <tr><th class="thin nowrap">Use queue</th><td>{{ settings.queue ? 'On' : 'Off' }}</td></tr>
-            <tr><th class="thin nowrap">Batch size</th><td>{{ settings.batchSize }}</td></tr>
+            <tr><th class="thin nowrap">Update when entries are saved</th><td>{{ settings.sync ? 'On' : 'Off' }}</td></tr>
+            <tr><th class="thin nowrap">Run updates in the background</th><td>{{ settings.queue ? 'On' : 'Off' }}</td></tr>
+            <tr><th class="thin nowrap">Pages per batch</th><td>{{ settings.batchSize }}</td></tr>
             <tr><th class="thin nowrap">Timeouts</th><td>{{ settings.timeout }}s read · {{ settings.writeTimeout }}s write</td></tr>
-            <tr><th class="thin nowrap">Analytics</th><td>{{ settings.analytics ? 'On, kept ' ~ settings.analyticsRetentionDays ~ ' days' : 'Off' }}</td></tr>
+            <tr><th class="thin nowrap">Record search terms</th><td>{{ settings.analytics ? 'On, kept ' ~ settings.analyticsRetentionDays ~ ' days' : 'Off' }}</td></tr>
         </tbody>
     </table>
 
@@ -45,7 +45,7 @@
         <p>None configured.</p>
     {% else %}
         <table class="data fullwidth">
-            <thead><tr><th>Handle</th><th>Element type</th><th>Searches</th><th>Facets</th><th>Synonyms</th><th>Pins</th><th>Redirects</th></tr></thead>
+            <thead><tr><th>Index</th><th>Content type</th><th>Searches these fields</th><th>Filters</th><th>Similar words</th><th>Promoted</th><th>Redirects</th></tr></thead>
             <tbody>
                 {% for handle, def in indexes %}
                     <tr>
@@ -60,6 +60,26 @@
                 {% endfor %}
             </tbody>
         </table>
-        <p class="light">Counts above are rules from config. Rules added in the CP are on the <a href="{{ cpUrl('site-search/rules') }}">Rules</a> tab.</p>
+        <p class="light">Counts are what a developer set in config. Ones added here in the CP are on the <a href="{{ cpUrl('site-search/promoted') }}">Promoted results</a>, <a href="{{ cpUrl('site-search/similar-words') }}">Similar words</a> and <a href="{{ cpUrl('site-search/redirects') }}">Redirects</a> pages.</p>
     {% endif %}
 {% endblock %}
+
+{% js %}
+document.getElementById('ss-test-connection').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const notice = document.getElementById('ss-connection');
+    button.classList.add('loading');
+    let ok = false;
+    let message = '';
+    try {
+        const { data } = await Craft.sendActionRequest('POST', 'site-search/cp/test-connection');
+        ok = true;
+        message = data.message;
+    } catch (e) {
+        message = e?.response?.data?.message ?? 'Couldn’t connect.';
+    }
+    button.classList.remove('loading');
+    notice.className = 'ss-notice ' + (ok ? 'success' : 'error');
+    notice.textContent = message;
+});
+{% endjs %}

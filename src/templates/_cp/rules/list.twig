@@ -1,0 +1,105 @@
+{% extends 'site-search/_cp/_layout' %}
+{% import 'site-search/_cp/_macros' as m %}
+{% set copy = {
+    pin: {
+        title: 'Promoted results',
+        intro: 'Choose which pages show first when someone searches for an exact term, and hide pages that shouldn’t show up.',
+        term: '(Search engines call these pins.)',
+        new: 'New promoted result',
+        emptyHeading: 'No promoted results yet',
+        emptyText: 'People search “jobs” but the Careers page is on page 2? Promote it so it shows first.',
+    },
+    synonym: {
+        title: 'Similar words',
+        intro: 'Words that mean the same thing to your visitors. A search for one also finds pages that use the others.',
+        term: '(Search engines call these synonyms.)',
+        new: 'New similar words',
+        emptyHeading: 'No similar words yet',
+        emptyText: 'Your pages say “employment” but people search “jobs”? Add them as similar words so both find the same pages.',
+    },
+    redirect: {
+        title: 'Redirects',
+        intro: 'Send a search straight to one page, skipping the results. Use it when a search has one obvious answer.',
+        term: '',
+        new: 'New redirect',
+        emptyHeading: 'No redirects yet',
+        emptyText: 'Everyone who searches “give” wants the donate page? Send them straight there.',
+    },
+}[type] %}
+{% set title = copy.title %}
+{% set selectedSubnavItem = slug %}
+{% set newUrl = cpUrl("site-search/#{slug}/new", indexes|length > 1 ? { index: def.handle } : {}) %}
+
+{% block actionButton %}
+    <a class="btn submit add icon" href="{{ newUrl }}">{{ copy.new }}</a>
+{% endblock %}
+
+{% block content %}
+    {{ m.intro(copy.intro, copy.term) }}
+    {{ m.indexPicker(indexes, def.handle, cpUrl("site-search/#{slug}")) }}
+
+    {% if not pinsSupported %}
+        <div class="ss-notice warning"><p>The current search engine can’t promote results. These are saved but won’t change results until you switch to an engine that supports them.</p></div>
+    {% endif %}
+
+    {% if rows is empty and config is empty %}
+        {{ m.empty(copy.emptyHeading, copy.emptyText, newUrl, copy.new) }}
+    {% else %}
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    {% switch type %}
+                        {% case 'pin' %}<th>When someone searches for</th><th>Shown first</th><th>Hidden</th>
+                        {% case 'synonym' %}<th>Words</th><th>Works</th>
+                        {% default %}<th>When someone searches for</th><th>Go to</th>
+                    {% endswitch %}
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    {% set editUrl = cpUrl("site-search/#{slug}/#{row.id}") %}
+                    <tr>
+                        {% switch type %}
+                            {% case 'pin' %}
+                                <th><a href="{{ editUrl }}">{{ row.query }}</a></th>
+                                <td>{{ row.pinIds|length }} {{ row.pinIds|length == 1 ? 'page' : 'pages' }}</td>
+                                <td>{{ row.hideIds|length ?: '—' }}</td>
+                            {% case 'synonym' %}
+                                <th><a href="{{ editUrl }}">{{ row.words|join(', ') }}</a></th>
+                                <td>{{ row.query ? 'Only when searching for “' ~ row.query ~ '”' : 'Both ways' }}</td>
+                            {% default %}
+                                <th><a href="{{ editUrl }}">{{ row.query }}</a></th>
+                                <td><code>{{ row.words|first }}</code></td>
+                        {% endswitch %}
+                        <td class="thin">
+                            <form method="post" onsubmit="return confirm('Delete this? Search goes back to normal for it right away.')">
+                                {{ csrfInput() }}{{ actionInput('site-search/rules/delete') }}{{ hiddenInput('id', row.id) }}
+                                <button type="submit" class="delete icon" title="Delete" aria-label="Delete"></button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                {% for key, value in config %}
+                    <tr>
+                        {% switch type %}
+                            {% case 'pin' %}
+                                {% set shown = value.pin ?? value %}
+                                <th>{{ key }}</th>
+                                <td>{{ shown|length }} {{ shown|length == 1 ? 'page' : 'pages' }}</td>
+                                <td>{{ (value.hide ?? [])|length ?: '—' }}</td>
+                            {% case 'synonym' %}
+                                <th>{{ value|join(', ') }}</th>
+                                <td>{{ key is integer ? 'Both ways' : 'Only when searching for “' ~ key ~ '”' }}</td>
+                            {% default %}
+                                <th>{{ key }}</th>
+                                <td><code>{{ value }}</code></td>
+                        {% endswitch %}
+                        <td class="thin">{{ m.fromConfig() }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="light" style="margin-top: 16px;">Changes apply to search right away. <a href="{{ cpUrl('site-search/test') }}">Test a search</a> to check.</p>
+    {% endif %}
+{% endblock %}

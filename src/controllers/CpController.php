@@ -3,12 +3,15 @@
 namespace reusser\search\controllers;
 
 use Craft;
+use craft\helpers\UrlHelper;
 use craft\web\Controller;
 use reusser\search\Plugin;
 use reusser\search\support\ClickStats;
+use reusser\search\support\CpNav;
 use reusser\search\support\IndexStatus;
 use reusser\search\support\SearchSummary;
 use Throwable;
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
@@ -18,8 +21,13 @@ class CpController extends Controller
 {
     public function beforeAction($action): bool
     {
-        $this->requireCpRequest();
-        $this->requirePermission(Plugin::PERMISSION_MANAGE);
+        // Action URLs (actions/site-search/cp/…) aren't CP requests, but still need a logged-in user with the permission
+        if ($action->id !== 'test-connection') {
+            $this->requireCpRequest();
+        }
+        if ($action->id !== 'legacy') {
+            $this->requirePermission(Plugin::PERMISSION_MANAGE);
+        }
 
         return parent::beforeAction($action);
     }
@@ -27,13 +35,14 @@ class CpController extends Controller
     public function actionOverview(): Response
     {
         $plugin = Plugin::getInstance();
-        $status = $this->_status();
         $analytics = $plugin->getSettings()->analytics;
+        $withClicks = $analytics ? $plugin->analytics->withClicks(30, 1000) : [];
 
-        return $this->renderTemplate('site-search/_cp/overview', $status + [
+        return $this->renderTemplate('site-search/_cp/overview', $this->_status() + [
             'analytics' => $analytics,
-            'summary' => $analytics ? SearchSummary::totals($plugin->analytics->withClicks(30, 1000)) : null,
+            'summary' => SearchSummary::totals($withClicks),
             'zeroSearches' => $analytics ? $plugin->analytics->top(30, 5, zeroOnly: true) : [],
+            'unclicked' => array_slice(ClickStats::unclicked($withClicks), 0, 5),
             'canEditRules' => Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_RULES),
         ]);
     }
@@ -43,22 +52,42 @@ class CpController extends Controller
         return $this->renderTemplate('site-search/_cp/indexes', $this->_status());
     }
 
-    public function actionAnalytics(): Response
+    public function actionTerms(): Response
     {
         $plugin = Plugin::getInstance();
         $days = SearchSummary::days($this->request->getQueryParam('days'));
+        $view = $this->request->getQueryParam('view');
+        $view = in_array($view, ['zero', 'unclicked'], true) ? $view : 'all';
         $withClicks = $plugin->analytics->withClicks($days, 1000);
+        $zero = $plugin->analytics->top($days, 100, zeroOnly: true);
+        $unclicked = ClickStats::unclicked($withClicks);
 
-        return $this->renderTemplate('site-search/_cp/analytics', [
+        return $this->renderTemplate('site-search/_cp/terms', [
             'enabled' => $plugin->getSettings()->analytics,
             'days' => $days,
             'ranges' => SearchSummary::RANGES,
-            'summary' => SearchSummary::totals($withClicks),
-            'topSearches' => array_slice($withClicks, 0, 50),
-            'zeroSearches' => $plugin->analytics->top($days, 50, zeroOnly: true),
-            'unclicked' => array_slice(ClickStats::unclicked($withClicks), 0, 50),
+            'termView' => $view,
+            'counts' => ['all' => count($withClicks), 'zero' => count($zero), 'unclicked' => count($unclicked)],
+            'rows' => array_slice(match ($view) {
+                'zero' => $zero,
+                'unclicked' => $unclicked,
+                default => $withClicks,
+            }, 0, 100),
             'canEditRules' => Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_RULES),
         ]);
+    }
+
+    /**
+     * Pre-2.1 URLs: send them to the page that replaced them.
+     */
+    public function actionLegacy(): Response
+    {
+        $url = CpNav::legacyRedirect(
+            (string) preg_replace('#^.*?(site-search/)#', '$1', $this->request->getPathInfo()),
+            array_keys(Plugin::getInstance()->indexes->all()),
+        ) ?? throw new NotFoundHttpException('Page not found.');
+
+        return $this->redirect(UrlHelper::cpUrl($url));
     }
 
     public function actionSettings(): Response
@@ -84,10 +113,10 @@ class CpController extends Controller
             $version = $engine->version();
             $engine->documentCounts();
         } catch (Throwable $e) {
-            return $this->asFailure('Can’t reach the search engine: ' . $e->getMessage());
+            return $this->asFailure('Couldn’t connect: ' . $e->getMessage());
         }
 
-        return $this->asSuccess(trim('Connected to ' . $engine->handle() . ' ' . ($version ?? '')) . '.');
+        return $this->asSuccess(trim('Connected to ' . $engine->handle() . ' ' . ($version ?? '')) . '. Search is reachable.');
     }
 
     /**

@@ -27,6 +27,7 @@ use reusser\search\services\Indexes;
 use reusser\search\services\RuleStore;
 use reusser\search\services\Search;
 use reusser\search\services\Sync;
+use reusser\search\support\CpNav;
 use reusser\search\utilities\SearchUtility;
 use reusser\search\variables\SearchVariable;
 use yii\base\Event;
@@ -127,16 +128,8 @@ class Plugin extends BasePlugin
         $item = parent::getCpNavItem();
         $item['label'] = Craft::t('app', 'Site Search');
         $item['icon'] = 'magnifying-glass';
-        $item['subnav'] = array_filter([
-            'overview' => $canManage ? ['label' => 'Overview', 'url' => 'site-search'] : null,
-            'indexes' => $canManage ? ['label' => 'Indexes', 'url' => 'site-search/indexes'] : null,
-            'rules' => $canRules ? ['label' => 'Rules', 'url' => 'site-search/rules'] : null,
-            'analytics' => $canManage && $this->getSettings()->analytics ? ['label' => 'Analytics', 'url' => 'site-search/analytics'] : null,
-            'settings' => $canManage ? ['label' => 'Settings', 'url' => 'site-search/settings'] : null,
-        ]);
-        if (!$canManage) {
-            $item['url'] = 'site-search/rules';
-        }
+        $item['subnav'] = CpNav::items($canRules, $canManage, $this->getSettings()->analytics);
+        $item['url'] = CpNav::landing($canRules, $canManage);
 
         return $item;
     }
@@ -198,19 +191,18 @@ class Plugin extends BasePlugin
             UrlManager::class,
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             function (RegisterUrlRulesEvent $event) {
-                $index = '<index:[a-zA-Z][a-zA-Z0-9_]*>';
+                $slugs = '<slug:promoted|similar-words|redirects>';
                 $event->rules['site-search'] = 'site-search/cp/overview';
+                $event->rules['site-search/terms'] = 'site-search/cp/terms';
                 $event->rules['site-search/indexes'] = 'site-search/cp/indexes';
-                $event->rules['site-search/analytics'] = 'site-search/cp/analytics';
                 $event->rules['site-search/settings'] = 'site-search/cp/settings';
-                $event->rules['site-search/rules'] = 'site-search/rules/index';
-                $event->rules["site-search/rules/$index"] = 'site-search/rules/index';
-                $event->rules["site-search/rules/$index/<type:synonym|pin|redirect>/new"] = 'site-search/rules/edit';
-                $event->rules["site-search/rules/$index/<type:synonym|pin|redirect>/<id:\\d+>"] = 'site-search/rules/edit';
-                // Pre-2.1 rule URLs
-                $event->rules["site-search/$index"] = 'site-search/rules/index';
-                $event->rules["site-search/$index/<type:synonym|pin|redirect>/new"] = 'site-search/rules/edit';
-                $event->rules["site-search/$index/<type:synonym|pin|redirect>/<id:\\d+>"] = 'site-search/rules/edit';
+                $event->rules['site-search/test'] = 'site-search/rules/test';
+                $event->rules["site-search/$slugs"] = 'site-search/rules/index';
+                $event->rules["site-search/$slugs/new"] = 'site-search/rules/edit';
+                $event->rules["site-search/$slugs/<id:\\d+>"] = 'site-search/rules/edit';
+                // Pre-2.1 URLs; CpNav::legacyRedirect() decides where they go
+                $event->rules['site-search/<legacy:analytics|rules|[a-zA-Z][a-zA-Z0-9_]*>'] = 'site-search/cp/legacy';
+                $event->rules['site-search/<legacy:(?:rules/)?[a-zA-Z][a-zA-Z0-9_]*(?:/(?:synonym|pin|redirect)/(?:new|\\d+))?>'] = 'site-search/cp/legacy';
             },
         );
     }

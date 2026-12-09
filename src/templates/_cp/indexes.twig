@@ -5,7 +5,7 @@
 
 {% block actionButton %}
     {% if not error and rows is not empty %}
-        <form method="post" onsubmit="return confirm('Rebuild every index?')">
+        <form method="post" onsubmit="return confirm('Rebuild every index from scratch? Search keeps working while it runs.')">
             {{ csrfInput() }}{{ actionInput('site-search/indexes/rebuild') }}
             <button type="submit" class="btn">Rebuild all</button>
         </form>
@@ -13,39 +13,49 @@
 {% endblock %}
 
 {% block content %}
+    {{ m.intro('An index is the copy of your content that search looks through. It updates by itself when you save an entry; use this page if results look out of date.') }}
+
     {% if error %}
         {{ m.engineError(engine, error) }}
     {% elseif rows is empty %}
-        <p>No indexes configured. Add them to <code>config/site-search.php</code>.</p>
+        {{ m.empty('No indexes', 'A developer needs to add an index to config/site-search.php.', null, null) }}
     {% else %}
-        <p class="light">Engine: {{ engine }}</p>
         <table class="data fullwidth">
             <thead>
-                <tr><th>Index</th><th>Status</th><th>Collection</th><th>Documents</th><th>Eligible</th><th>Missing</th><th>Stale</th><th></th></tr>
+                <tr>
+                    <th>Index</th><th>Status</th>
+                    <th title="Pages in the index right now.">Searchable pages</th>
+                    <th title="Pages that should be searchable but aren’t yet.">Not added yet</th>
+                    <th title="Pages still showing in search that shouldn’t (deleted, disabled or moved).">Needs removing</th>
+                    <th></th>
+                </tr>
             </thead>
             <tbody>
                 {% for row in rows %}
                     <tr>
-                        <th><code>{{ row.handle }}</code></th>
+                        <th><span title="Engine name: {{ row.collection ?? 'none' }}">{{ row.handle }}</span></th>
                         <td class="nowrap">{{ m.state(row) }}</td>
-                        <td><code>{{ row.collection ?? '—' }}</code></td>
                         <td>{{ row.docs is not null ? row.docs|number_format : '—' }}</td>
-                        <td>{{ row.eligible|number_format }}</td>
-                        <td{% if row.missing %} class="warning"{% endif %}>{{ row.missing ?? '—' }}</td>
-                        <td{% if row.stale %} class="error"{% endif %}{% if row.sample %} title="{{ row.sample|join(', ') }}"{% endif %}>{{ row.stale ?? '—' }}</td>
-                        <td class="thin nowrap">{{ m.indexButtons(row) }}</td>
+                        <td>{{ row.missing ?: '—' }}</td>
+                        <td{% if row.sample %} title="Examples: {{ row.sample|join(', ') }}"{% endif %}>{{ row.stale ?: '—' }}</td>
+                        <td class="thin nowrap">
+                            <div class="ss-actions">
+                                {% if row.state == 'drift' %}
+                                    <form method="post">
+                                        {{ csrfInput() }}{{ actionInput('site-search/indexes/repair') }}{{ hiddenInput('handle', row.handle) }}
+                                        <button type="submit" class="btn small" title="Add and remove only the pages that are off. Quick.">Fix</button>
+                                    </form>
+                                {% endif %}
+                                <form method="post" onsubmit="return confirm('Rebuild {{ row.handle }} from scratch? Search keeps working while it runs.')">
+                                    {{ csrfInput() }}{{ actionInput('site-search/indexes/rebuild') }}{{ hiddenInput('handle', row.handle) }}
+                                    <button type="submit" class="btn small" title="Rebuild the whole index. Slower; use it after config changes.">{{ row.state == 'missing' ? 'Build' : 'Rebuild' }}</button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
-
-        <div class="readable ss-legend" style="margin-top: 24px;">
-            <dl>
-                <dt><strong>Eligible</strong></dt><dd class="light">Elements across all sites that the index config selects.</dd>
-                <dt><strong>Missing</strong></dt><dd class="light">Should be indexed but isn’t. Also counts elements the transformer leaves out.</dd>
-                <dt><strong>Stale</strong></dt><dd class="light">Indexed but no longer belongs, so search still shows it. Hover the number for sample ids.</dd>
-                <dt><strong>Repair / Rebuild</strong></dt><dd class="light">Repair re-syncs only drifted elements. Rebuild swaps in a fresh index. Both run in the queue with no downtime.</dd>
-            </dl>
-        </div>
+        <p class="light" style="margin-top: 16px;">Connected to {{ engine }}. Fix and rebuild run in the background; search keeps working the whole time.</p>
     {% endif %}
 {% endblock %}

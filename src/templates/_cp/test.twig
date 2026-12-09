@@ -1,0 +1,66 @@
+{% extends 'site-search/_cp/_layout' %}
+{% import 'site-search/_cp/_macros' as m %}
+{% set title = 'Test a search' %}
+{% set selectedSubnavItem = 'test' %}
+
+{% block content %}
+    {{ m.intro('See exactly what visitors get for a search, and which of your promoted results, similar words and redirects kick in.') }}
+
+    <form method="get" class="flex flex-nowrap" style="gap: 8px; margin-bottom: 24px;">
+        {% if indexes|length > 1 %}
+            <div class="select">
+                <select name="index" aria-label="Index">
+                    {% for handle, index in indexes %}<option value="{{ handle }}"{{ handle == def.handle ? ' selected' }}>{{ handle }}</option>{% endfor %}
+                </select>
+            </div>
+        {% endif %}
+        <input type="search" name="q" class="text fullwidth" value="{{ query }}" placeholder="Type what a visitor would search for…" aria-label="Search term" autofocus>
+        <button type="submit" class="btn submit">Search</button>
+    </form>
+
+    {% if test %}
+        {% set pin = test.matched.pin %}
+        {% set q = { index: def.handle, query: query } %}
+
+        <div class="ss-notice">
+            {% if test.result.error %}
+                <p class="error">Search failed: {{ test.result.error }}</p>
+            {% elseif test.redirect %}
+                <p><strong>This search skips the results</strong> and goes straight to <code>{{ test.redirect }}</code>. <a href="{{ cpUrl('site-search/redirects') }}">Manage redirects</a></p>
+            {% else %}
+                <p><strong>{{ test.result.total|number_format }}</strong> {{ test.result.total == 1 ? 'result' : 'results' }} on {{ test.site.name }}. Showing the first {{ test.result.elements|length }}.</p>
+            {% endif %}
+            {% for group in test.matched.synonyms %}
+                <p>Also searched for similar words: {{ group|join(', ') }}. <a href="{{ cpUrl('site-search/similar-words') }}">Manage</a></p>
+            {% endfor %}
+            {% if pin %}
+                <p>{{ pin.pin|length }} promoted {{ pin.pin|length == 1 ? 'page shows' : 'pages show' }} first{% if pin.hide|length %}, {{ pin.hide|length }} hidden{% endif %}. <a href="{{ cpUrl('site-search/promoted') }}">Manage</a></p>
+            {% endif %}
+            {% if test.matched.synonyms is empty and not pin and not test.redirect %}
+                <p class="light">None of your promoted results, similar words or redirects apply to this search.</p>
+            {% endif %}
+        </div>
+
+        {% if test.result.elements|length %}
+            <table class="data fullwidth">
+                <thead><tr><th>#</th><th>Page</th><th>Section</th><th></th></tr></thead>
+                <tbody>
+                    {% for entry in test.result.elements %}
+                        <tr>
+                            <td class="thin">{{ loop.index }}</td>
+                            <th><a href="{{ entry.cpEditUrl }}">{{ entry.title }}</a></th>
+                            <td>{{ entry.section.name ?? '' }}</td>
+                            <td class="thin">{% if pin and entry.id in pin.pin %}<span class="badge">Promoted</span>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+        <p style="margin-top: 16px;">Not what you expected?
+            {% if not pin %}<a href="{{ cpUrl('site-search/promoted/new', q) }}">Promote a page for “{{ query }}”</a> ·{% endif %}
+            <a href="{{ cpUrl('site-search/similar-words/new', q) }}">Add similar words</a> ·
+            <a href="{{ cpUrl('site-search/redirects/new', q) }}">Redirect this search</a>
+        </p>
+    {% endif %}
+{% endblock %}

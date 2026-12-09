@@ -5,16 +5,18 @@ namespace reusser\search\controllers;
 use Craft;
 use craft\elements\Entry;
 use craft\helpers\Cp;
+use craft\helpers\UrlHelper;
 use craft\web\Controller;
 use reusser\search\models\IndexDefinition;
 use reusser\search\Plugin;
 use reusser\search\support\RuleRows;
+use reusser\search\support\RuleTypes;
 use Throwable;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * CP pages for editing synonyms and pins. Each save pushes the index's rules to the search engine straight away.
+ * CP pages for promoted results, similar words and redirects, and the search tester. Each save pushes the index's rules to the search engine straight away.
  */
 class RulesController extends Controller
 {
@@ -26,39 +28,47 @@ class RulesController extends Controller
         return parent::beforeAction($action);
     }
 
-    public function actionIndex(?string $index = null): Response
+    public function actionIndex(string $slug): Response
     {
-        $indexes = Plugin::getInstance()->indexes->all();
-        if (!$indexes) {
-            throw new NotFoundHttpException('No search indexes configured.');
-        }
-
-        $def = $index ? $this->_index($index) : reset($indexes);
+        $type = RuleTypes::fromSlug($slug) ?? throw new NotFoundHttpException('Page not found.');
+        $def = $this->_requestedIndex();
         $store = Plugin::getInstance()->ruleStore;
+        $config = match ($type) {
+            'pin' => $def->pins,
+            'synonym' => $def->synonyms,
+            default => $def->redirects,
+        };
+
+        return $this->renderTemplate('site-search/_cp/rules/list', [
+            'type' => $type,
+            'slug' => $slug,
+            'def' => $def,
+            'indexes' => Plugin::getInstance()->indexes->all(),
+            'rows' => $store->all($def->handle, $type),
+            'config' => $config,
+            'pinsSupported' => $type !== 'pin' || $this->_pinsSupported(),
+        ]);
+    }
+
+    public function actionTest(): Response
+    {
+        $def = $this->_requestedIndex();
         $query = trim((string) $this->request->getQueryParam('q'));
 
-        return $this->renderTemplate('site-search/_rules/index', [
-            'query' => $query,
-            'siteParam' => $this->request->getQueryParam('site'),
-            'test' => $query !== '' ? $this->_test($def, $query) : null,
+        return $this->renderTemplate('site-search/_cp/test', [
             'def' => $def,
-            'indexes' => $indexes,
-            'synonyms' => $store->all($def->handle, 'synonym'),
-            'pins' => $store->all($def->handle, 'pin'),
-            'pinsSupported' => Plugin::getInstance()->indexer->engine()->capabilities()->pins,
-            'redirects' => $store->all($def->handle, 'redirect'),
-            'configRedirects' => $def->redirects,
-            'configSynonyms' => $def->synonyms,
-            'configPins' => $def->pins,
+            'indexes' => Plugin::getInstance()->indexes->all(),
+            'query' => $query,
+            'test' => $query !== '' ? $this->_test($def, $query) : null,
         ]);
     }
 
     /**
      * @param  array<string, mixed>|null  $rule  the submitted rule after a failed save
      */
-    public function actionEdit(string $index, string $type, ?int $id = null, ?array $rule = null): Response
+    public function actionEdit(string $slug, ?int $id = null, ?array $rule = null): Response
     {
-        $def = $this->_index($index);
+        $type = RuleTypes::fromSlug($slug) ?? throw new NotFoundHttpException('Page not found.');
 
         if ($rule === null) {
             $prefill = trim((string) $this->request->getQueryParam('query'));
@@ -74,13 +84,16 @@ class RulesController extends Controller
         if (!$rule || $rule['type'] !== $type) {
             throw new NotFoundHttpException('Rule not found.');
         }
+        $def = isset($rule['indexHandle']) ? $this->_index($rule['indexHandle']) : $this->_requestedIndex();
 
         return $this->renderTemplate('site-search/_rules/edit', [
             'def' => $def,
+            'slug' => $slug,
             'rule' => $rule,
             'errors' => $rule['errors'] ?? [],
             'pinned' => $this->_entries($rule['pinIds'] ?? []),
             'hidden' => $this->_entries($rule['hideIds'] ?? []),
+            'pinsSupported' => $type !== 'pin' || $this->_pinsSupported(),
         ]);
     }
 
@@ -160,7 +173,32 @@ class RulesController extends Controller
             $this->setFailFlash($message . ' ' . Craft::t('app', 'The search engine couldn’t be reached, so it applies after the next rebuild.'));
         }
 
-        return $this->redirect('site-search/rules/' . $def->handle . ($type ? '#' . $type . 's' : ''));
+        $url = 'site-search/' . RuleTypes::slug($type ?? 'pin');
+
+        return $this->redirect(count(Plugin::getInstance()->indexes->all()) > 1 ? UrlHelper::cpUrl($url, ['index' => $def->handle]) : $url);
+    }
+
+    /**
+     * The index picked with ?index=, or the first one.
+     */
+    private function _requestedIndex(): IndexDefinition
+    {
+        $indexes = Plugin::getInstance()->indexes->all();
+        if (!$indexes) {
+            throw new NotFoundHttpException('No search indexes configured.');
+        }
+        $handle = $this->request->getQueryParam('index');
+
+        return is_string($handle) && isset($indexes[$handle]) ? $indexes[$handle] : reset($indexes);
+    }
+
+    private function _pinsSupported(): bool
+    {
+        try {
+            return Plugin::getInstance()->indexer->engine()->capabilities()->pins;
+        } catch (Throwable) {
+            return true;
+        }
     }
 
     private function _index(string $handle): IndexDefinition
