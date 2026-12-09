@@ -1,0 +1,14 @@
+{% extends '_layouts/cp' %}
+{% set selectedSubnavItem = selectedSubnavItem ?? 'overview' %}
+
+{% css %}
+.ss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--m, 16px); margin-bottom: 24px; }
+.ss-card { padding: 16px 20px; margin: 0; }
+.ss-card h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+.ss-stat { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+.ss-stat-label { color: var(--light-text-color, #606d7b); font-size: 0.85rem; }
+.ss-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.ss-actions form { display: inline; }
+.ss-legend dt { margin-top: 12px; }
+.ss-legend dd { margin: 0; }
+{% endcss %}

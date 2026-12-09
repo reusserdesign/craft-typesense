@@ -32,3 +32,18 @@ it('builds a registered engine', function () {
 it('rejects an unknown engine', function () {
     Engines::make('nope', new Settings, Engines::defaults());
 })->throws(InvalidArgumentException::class, 'Unknown search engine "nope"');
+
+it('lists the env vars the current engine reads, without values', function () {
+    putenv('CS_TEST_URL=http://secret:9200');
+    $status = (new Settings(['engine' => 'opensearch', 'opensearchUrl' => '$CS_TEST_URL', 'opensearchApiKey' => '$CS_TEST_UNSET']))->envStatus();
+    putenv('CS_TEST_URL');
+
+    expect($status['opensearchUrl'])->toBe(['env' => 'CS_TEST_URL', 'set' => true])
+        ->and($status['opensearchApiKey'])->toBe(['env' => 'CS_TEST_UNSET', 'set' => false])
+        ->and($status)->not->toHaveKey('apiKey')
+        ->and(json_encode($status))->not->toContain('secret');
+});
+
+it('lists Typesense env vars by default', function () {
+    expect(array_keys((new Settings)->envStatus()))->toBe(['host', 'port', 'protocol', 'apiKey']);
+});

@@ -14,7 +14,7 @@ use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * CP pages for editing synonyms and pins. Each save pushes the index's rules to Typesense straight away.
+ * CP pages for editing synonyms and pins. Each save pushes the index's rules to the search engine straight away.
  */
 class RulesController extends Controller
 {
@@ -30,7 +30,7 @@ class RulesController extends Controller
     {
         $indexes = Plugin::getInstance()->indexes->all();
         if (!$indexes) {
-            throw new NotFoundHttpException('No Typesense indexes configured.');
+            throw new NotFoundHttpException('No search indexes configured.');
         }
 
         $def = $index ? $this->_index($index) : reset($indexes);
@@ -113,7 +113,7 @@ class RulesController extends Controller
             return null;
         }
 
-        return $this->_pushed($def, Craft::t('app', 'Rule saved.'));
+        return $this->_pushed($def, Craft::t('app', 'Rule saved.'), $type);
     }
 
     public function actionDelete(): Response
@@ -125,7 +125,7 @@ class RulesController extends Controller
 
         Plugin::getInstance()->ruleStore->delete($id);
 
-        return $this->_pushed($def, Craft::t('app', 'Rule deleted.'));
+        return $this->_pushed($def, Craft::t('app', 'Rule deleted.'), $rule['type']);
     }
 
     /**
@@ -150,17 +150,17 @@ class RulesController extends Controller
         ];
     }
 
-    private function _pushed(IndexDefinition $def, string $message): Response
+    private function _pushed(IndexDefinition $def, string $message, ?string $type = null): Response
     {
         try {
             Plugin::getInstance()->sync->syncRules($def);
             $this->setSuccessFlash($message);
         } catch (Throwable $e) {
-            Craft::warning('Typesense rule sync failed: ' . $e->getMessage(), __METHOD__);
-            $this->setFailFlash($message . ' ' . Craft::t('app', 'Typesense couldn’t be reached, so it applies after the next rebuild.'));
+            Craft::warning('Search rule sync failed: ' . $e->getMessage(), __METHOD__);
+            $this->setFailFlash($message . ' ' . Craft::t('app', 'The search engine couldn’t be reached, so it applies after the next rebuild.'));
         }
 
-        return $this->redirect('site-search/' . $def->handle);
+        return $this->redirect('site-search/rules/' . $def->handle . ($type ? '#' . $type . 's' : ''));
     }
 
     private function _index(string $handle): IndexDefinition

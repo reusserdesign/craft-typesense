@@ -8,7 +8,7 @@ Config-driven: each site declares its indexes in `config/site-search.php`.
 - Drafts, revisions and propagating saves are ignored; elements that stop matching the criteria (disabled, expired, moved section) are removed
 - `craft.siteSearch.search()` returns hydrated elements in relevance order, ids, highlights, facets and paging
 - Search failures are logged and return an empty result with `error` set, so templates can fall back to Craft search
-- CP utility (Utilities → Site Search) with document counts and rebuild buttons
+- **Site Search** CP section: Overview, Indexes (health, repair, rebuild), Rules (synonyms, pins, redirects, live search tester), Analytics (7/30/90 days) and read-only Settings with a connection test
 
 ## Upgrading from craft-typesense
 
@@ -207,7 +207,7 @@ It reads the hits' highlights, so it needs the query fields highlighted (the def
 
 ### Editing in the control panel
 
-Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Site Search links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
+Editors can manage synonyms and pins under **Site Search → Rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission; the other Site Search pages need the Site Search utility permission. Each save pushes the rules to the search engine right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" tab under Site Search → Analytics links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
 
 Works with Typesense 29 and 30. On 29 rules are per-collection synonyms and overrides. On 30, where those were replaced, each collection gets its own synonym set and curation set (`<collection>_synonyms`, `<collection>_curations`), created and dropped with it. After upgrading a server to 30, run `typesense/index/rules` (or a rebuild) to recreate the plugin's rules in sets; collections built earlier get their sets linked automatically.
 
@@ -238,7 +238,7 @@ Include the beacon on every results page, and give result links a click token:
 {% endfor %}
 ```
 
-The search is logged on page 1 only; clicks on any page. It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Site Search lists, over 30 days: the most searched queries with their click-through rate and average clicked position; searches with no results; and searches that found results nobody clicked, which usually means the results are wrong. Each row links to the search tester and to a new synonym or pin. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Click tokens are signed per link, so a click can only be logged for an entry that search really returned, at its position. Someone can still replay a token to inflate a real query's numbers, so treat them as a guide.
+The search is logged on page 1 only; clicks on any page. It posts the query and result count from the browser, so pages Blitz serves from cache still count. Site Search → Analytics lists, over 7, 30 or 90 days: the most searched queries with their click-through rate and average clicked position; searches with no results; and searches that found results nobody clicked, which usually means the results are wrong. Each row links to the search tester and to a new synonym or pin. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Click tokens are signed per link, so a click can only be logged for an entry that search really returned, at its position. Someone can still replay a token to inflate a real query's numbers, so treat them as a guide.
 
 For "Try searching for" links, `craft.siteSearch.popularSearches('content', 4, ['Fallback', 'Terms'])` returns the current site's most searched queries over 30 days, topped up from the fallback list. They show to every visitor, so only vetted ones: searched on at least 3 different days (a burst of replayed beacons doesn't count), found something, 3–40 characters, nothing that looks like an email, link, domain or phone number, and every word appears in an indexed title. Cached for an hour.
 
@@ -256,7 +256,7 @@ php craft site-search/index/check   [--index=content] [--repair]  # compare each
 
 No save event fires when an entry goes live on a future post date or reaches its expiry date. Schedule `sweep` every 15 minutes in production to catch those; it only touches entries whose dates passed since its last run (an hour back on the first run). A weekly `rebuild --queue` is still a good safety net.
 
-`check` compares the document ids Craft says belong in each index with the ones Typesense has. **Missing** documents should be there but aren't; **stale** ones are still searchable but no longer belong (deleted, disabled, moved). Missing also counts elements your transformer leaves out by returning `false`. `--repair` re-syncs just the drifted elements and exits 1 only if stale documents remain, so `check --repair` works as a daily cron that alerts on failure. Utilities → Site Search shows the same counts with a Repair button.
+`check` compares the document ids Craft says belong in each index with the ones Typesense has. **Missing** documents should be there but aren't; **stale** ones are still searchable but no longer belong (deleted, disabled, moved). Missing also counts elements your transformer leaves out by returning `false`. `--repair` re-syncs just the drifted elements and exits 1 only if stale documents remain, so `check --repair` works as a daily cron that alerts on failure. Site Search → Indexes shows the same counts with a Repair button.
 
 ## Twig
 

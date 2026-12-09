@@ -1,0 +1,58 @@
+{% extends 'site-search/_cp/_layout' %}
+{% import 'site-search/_cp/_macros' as m %}
+{% set title = 'Site Search' %}
+{% set selectedSubnavItem = 'overview' %}
+
+{% block content %}
+    {% if error %}
+        {{ m.engineError(engine, error) }}
+    {% else %}
+        <p class="light"><span class="status green"></span>Connected to <strong>{{ engine }}</strong></p>
+
+        <h2>Indexes</h2>
+        {% if rows is empty %}
+            <p>No indexes configured. Add them to <code>config/site-search.php</code>.</p>
+        {% else %}
+            <div class="ss-cards">
+                {% for row in rows %}
+                    <div class="pane ss-card">
+                        <h3><code>{{ row.handle }}</code></h3>
+                        <p class="light" style="margin: 0 0 8px;">{{ m.state(row) }}</p>
+                        <div class="ss-stat">{{ row.docs is not null ? row.docs|number_format : '—' }}</div>
+                        <div class="ss-stat-label">documents · {{ row.eligible|number_format }} eligible elements</div>
+                        {% if row.state == 'drift' %}
+                            <p class="warning" style="margin: 8px 0 0;">{{ row.missing }} missing, {{ row.stale }} stale</p>
+                        {% endif %}
+                        <div style="margin-top: 12px;">{{ m.indexButtons(row) }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endif %}
+
+    {% if analytics and summary %}
+        <h2>Last 30 days</h2>
+        <div class="ss-cards">
+            {{ m.stat(summary.searches|number_format, 'searches') }}
+            {{ m.stat(summary.queries|number_format, 'different searches') }}
+            {{ m.stat((summary.zeroRate * 100)|round ~ '%', 'found nothing') }}
+            {{ m.stat((summary.ctr * 100)|round ~ '%', 'led to a click') }}
+        </div>
+
+        {% if zeroSearches is not empty %}
+            <h3>Top searches with no results</h3>
+            <table class="data fullwidth">
+                <thead><tr><th>Search</th><th>Times</th>{% if canEditRules %}<th></th>{% endif %}</tr></thead>
+                <tbody>
+                    {% for row in zeroSearches %}
+                        <tr>
+                            <td>{{ row.query }}</td><td>{{ row.searches }}</td>
+                            {% if canEditRules %}<td class="thin nowrap">{{ m.ruleLinks(row) }}</td>{% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p><a href="{{ cpUrl('site-search/analytics') }}">All analytics →</a></p>
+        {% endif %}
+    {% endif %}
+{% endblock %}

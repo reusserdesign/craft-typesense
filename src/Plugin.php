@@ -51,6 +51,9 @@ class Plugin extends BasePlugin
     public bool $hasCpSection = true;
 
     /** Kept from the plugin's Typesense days so existing user permissions still apply. */
+    /** Same as the utility permission, so existing grants carry over. */
+    public const PERMISSION_MANAGE = 'utility:site-search';
+
     public const PERMISSION_RULES = 'typesense-manageRules';
 
     /** The plugin's handle before it supported other engines; its Twig variable, partials and commands still work. */
@@ -115,13 +118,25 @@ class Plugin extends BasePlugin
     public function getCpNavItem(): ?array
     {
         $user = Craft::$app->getUser();
-        if (!$user->checkPermission(self::PERMISSION_RULES)) {
+        $canRules = $user->checkPermission(self::PERMISSION_RULES);
+        $canManage = $user->checkPermission(self::PERMISSION_MANAGE);
+        if (!$canRules && !$canManage) {
             return null;
         }
 
         $item = parent::getCpNavItem();
-        $item['label'] = Craft::t('app', 'Search rules');
+        $item['label'] = Craft::t('app', 'Site Search');
         $item['icon'] = 'magnifying-glass';
+        $item['subnav'] = array_filter([
+            'overview' => $canManage ? ['label' => 'Overview', 'url' => 'site-search'] : null,
+            'indexes' => $canManage ? ['label' => 'Indexes', 'url' => 'site-search/indexes'] : null,
+            'rules' => $canRules ? ['label' => 'Rules', 'url' => 'site-search/rules'] : null,
+            'analytics' => $canManage && $this->getSettings()->analytics ? ['label' => 'Analytics', 'url' => 'site-search/analytics'] : null,
+            'settings' => $canManage ? ['label' => 'Settings', 'url' => 'site-search/settings'] : null,
+        ]);
+        if (!$canManage) {
+            $item['url'] = 'site-search/rules';
+        }
 
         return $item;
     }
@@ -183,10 +198,19 @@ class Plugin extends BasePlugin
             UrlManager::class,
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             function (RegisterUrlRulesEvent $event) {
-                $event->rules['site-search'] = 'site-search/rules/index';
-                $event->rules['site-search/<index:[a-zA-Z][a-zA-Z0-9_]*>'] = 'site-search/rules/index';
-                $event->rules['site-search/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/new'] = 'site-search/rules/edit';
-                $event->rules['site-search/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/<id:\d+>'] = 'site-search/rules/edit';
+                $index = '<index:[a-zA-Z][a-zA-Z0-9_]*>';
+                $event->rules['site-search'] = 'site-search/cp/overview';
+                $event->rules['site-search/indexes'] = 'site-search/cp/indexes';
+                $event->rules['site-search/analytics'] = 'site-search/cp/analytics';
+                $event->rules['site-search/settings'] = 'site-search/cp/settings';
+                $event->rules['site-search/rules'] = 'site-search/rules/index';
+                $event->rules["site-search/rules/$index"] = 'site-search/rules/index';
+                $event->rules["site-search/rules/$index/<type:synonym|pin|redirect>/new"] = 'site-search/rules/edit';
+                $event->rules["site-search/rules/$index/<type:synonym|pin|redirect>/<id:\\d+>"] = 'site-search/rules/edit';
+                // Pre-2.1 rule URLs
+                $event->rules["site-search/$index"] = 'site-search/rules/index';
+                $event->rules["site-search/$index/<type:synonym|pin|redirect>/new"] = 'site-search/rules/edit';
+                $event->rules["site-search/$index/<type:synonym|pin|redirect>/<id:\\d+>"] = 'site-search/rules/edit';
             },
         );
     }

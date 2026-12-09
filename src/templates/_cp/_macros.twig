@@ -1,0 +1,42 @@
+{% macro state(row) %}
+    {% switch row.state %}
+        {% case 'ok' %}<span class="status green"></span>In sync
+        {% case 'drift' %}<span class="status orange"></span>Out of sync
+        {% default %}<span class="status red"></span>Not built
+    {% endswitch %}
+{% endmacro %}
+
+{% macro stat(value, label) %}
+    <div class="pane ss-card">
+        <div class="ss-stat">{{ value }}</div>
+        <div class="ss-stat-label">{{ label }}</div>
+    </div>
+{% endmacro %}
+
+{% macro indexButtons(row) %}
+    <div class="ss-actions">
+        {% if row.state == 'drift' %}
+            <form method="post">
+                {{ csrfInput() }}{{ actionInput('site-search/indexes/repair') }}{{ hiddenInput('handle', row.handle) }}
+                <button type="submit" class="btn small">Repair</button>
+            </form>
+        {% endif %}
+        <form method="post">
+            {{ csrfInput() }}{{ actionInput('site-search/indexes/rebuild') }}{{ hiddenInput('handle', row.handle) }}
+            <button type="submit" class="btn small{{ row.state == 'missing' ? ' submit' }}">{{ row.state == 'missing' ? 'Build' : 'Rebuild' }}</button>
+        </form>
+    </div>
+{% endmacro %}
+
+{% macro ruleLinks(row) %}
+    <a href="{{ cpUrl("site-search/rules/#{row.indexHandle}", { q: row.query }) }}">Test</a> ·
+    <a href="{{ cpUrl("site-search/rules/#{row.indexHandle}/synonym/new", { query: row.query }) }}">Synonym</a> ·
+    <a href="{{ cpUrl("site-search/rules/#{row.indexHandle}/pin/new", { query: row.query }) }}">Pin</a>
+{% endmacro %}
+
+{% macro engineError(engine, error) %}
+    <div class="readable pane">
+        <p class="error"><span class="status red"></span>Can’t reach the search engine ({{ engine }}): {{ error }}</p>
+        <p>Check the connection on the <a href="{{ cpUrl('site-search/settings') }}">Settings</a> tab.</p>
+    </div>
+{% endmacro %}
