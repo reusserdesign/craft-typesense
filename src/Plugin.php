@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense;
+namespace reusser\search;
 
 use Craft;
 use craft\base\Model;
@@ -18,18 +18,19 @@ use craft\services\Utilities;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
-use reusser\typesense\engines\Engines;
-use reusser\typesense\events\RegisterEnginesEvent;
-use reusser\typesense\models\Settings;
-use reusser\typesense\services\Analytics;
-use reusser\typesense\services\Indexer;
-use reusser\typesense\services\Indexes;
-use reusser\typesense\services\RuleStore;
-use reusser\typesense\services\Search;
-use reusser\typesense\services\Sync;
-use reusser\typesense\utilities\TypesenseUtility;
-use reusser\typesense\variables\TypesenseVariable;
+use reusser\search\engines\Engines;
+use reusser\search\events\RegisterEnginesEvent;
+use reusser\search\models\Settings;
+use reusser\search\services\Analytics;
+use reusser\search\services\Indexer;
+use reusser\search\services\Indexes;
+use reusser\search\services\RuleStore;
+use reusser\search\services\Search;
+use reusser\search\services\Sync;
+use reusser\search\utilities\SearchUtility;
+use reusser\search\variables\SearchVariable;
 use yii\base\Event;
+use yii\base\Module;
 
 /**
  * @property-read Indexes $indexes
@@ -49,7 +50,11 @@ class Plugin extends BasePlugin
 
     public bool $hasCpSection = true;
 
+    /** Kept from the plugin's Typesense days so existing user permissions still apply. */
     public const PERMISSION_RULES = 'typesense-manageRules';
+
+    /** The plugin's handle before it supported other engines; its Twig variable, partials and commands still work. */
+    public const LEGACY_HANDLE = 'typesense';
 
     /** Lets other packages add search engines; see RegisterEnginesEvent. */
     public const EVENT_REGISTER_ENGINES = 'registerEngines';
@@ -87,8 +92,15 @@ class Plugin extends BasePlugin
         parent::init();
 
         if (Craft::$app->getRequest()->getIsConsoleRequest()) {
-            $this->controllerNamespace = 'reusser\\typesense\\console\\controllers';
+            $this->controllerNamespace = 'reusser\\search\\console\\controllers';
+            // Deprecated: `php craft typesense/index/...`
+            Craft::$app->setModule(self::LEGACY_HANDLE, [
+                'class' => Module::class,
+                'controllerNamespace' => $this->controllerNamespace,
+            ]);
         }
+
+        $this->_loadLegacyConfig();
 
         $this->_registerElementEvents();
         $this->_registerVariable();
@@ -119,6 +131,23 @@ class Plugin extends BasePlugin
         return new Settings;
     }
 
+    /**
+     * Sites that still have config/typesense.php and no config/site-search.php keep working.
+     */
+    private function _loadLegacyConfig(): void
+    {
+        $config = Craft::$app->getConfig();
+        if (is_file($config->getConfigFilePath($this->handle)) || !is_file($config->getConfigFilePath(self::LEGACY_HANDLE))) {
+            return;
+        }
+
+        $legacy = $config->getConfigFromFile(self::LEGACY_HANDLE);
+        if (is_array($legacy) && $legacy !== []) {
+            $this->getSettings()->setAttributes($legacy, false);
+            Craft::$app->getDeprecator()->log('config/typesense.php', 'Rename config/typesense.php to config/site-search.php.');
+        }
+    }
+
     private function _registerElementEvents(): void
     {
         $handler = fn (ElementEvent $event) => $this->sync->onElementChanged($event->element);
@@ -142,7 +171,7 @@ class Plugin extends BasePlugin
             UserPermissions::EVENT_REGISTER_PERMISSIONS,
             function (RegisterUserPermissionsEvent $event) {
                 $event->permissions[] = [
-                    'heading' => 'Typesense',
+                    'heading' => 'Site Search',
                     'permissions' => [
                         self::PERMISSION_RULES => ['label' => 'Manage search synonyms and pins'],
                     ],
@@ -154,10 +183,10 @@ class Plugin extends BasePlugin
             UrlManager::class,
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             function (RegisterUrlRulesEvent $event) {
-                $event->rules['typesense'] = 'typesense/rules/index';
-                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>'] = 'typesense/rules/index';
-                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/new'] = 'typesense/rules/edit';
-                $event->rules['typesense/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/<id:\d+>'] = 'typesense/rules/edit';
+                $event->rules['site-search'] = 'site-search/rules/index';
+                $event->rules['site-search/<index:[a-zA-Z][a-zA-Z0-9_]*>'] = 'site-search/rules/index';
+                $event->rules['site-search/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/new'] = 'site-search/rules/edit';
+                $event->rules['site-search/<index:[a-zA-Z][a-zA-Z0-9_]*>/<type:synonym|pin|redirect>/<id:\d+>'] = 'site-search/rules/edit';
             },
         );
     }
@@ -177,7 +206,9 @@ class Plugin extends BasePlugin
             function (Event $event) {
                 /** @var CraftVariable $variable */
                 $variable = $event->sender;
-                $variable->set('typesense', TypesenseVariable::class);
+                $variable->set('siteSearch', SearchVariable::class);
+                // Deprecated: craft.typesense
+                $variable->set(self::LEGACY_HANDLE, SearchVariable::class);
             },
         );
     }
@@ -188,16 +219,18 @@ class Plugin extends BasePlugin
             Utilities::class,
             Utilities::EVENT_REGISTER_UTILITIES,
             function (RegisterComponentTypesEvent $event) {
-                $event->types[] = TypesenseUtility::class;
+                $event->types[] = SearchUtility::class;
             },
         );
 
-        // Front-end partials: include('typesense/filters', {...}). A site template at templates/typesense/ overrides it.
+        // Front-end partials: include('site-search/filters', {...}). A site template at templates/site-search/ overrides it.
+        // The old typesense/ root still works.
         Event::on(
             View::class,
             View::EVENT_REGISTER_SITE_TEMPLATE_ROOTS,
             function (RegisterTemplateRootsEvent $event) {
-                $event->roots['typesense'] = __DIR__ . '/templates/site';
+                $event->roots['site-search'] = __DIR__ . '/templates/site';
+                $event->roots[self::LEGACY_HANDLE] = __DIR__ . '/templates/site';
             },
         );
     }

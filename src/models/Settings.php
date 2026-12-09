@@ -1,12 +1,12 @@
 <?php
 
-namespace reusser\typesense\models;
+namespace reusser\search\models;
 
 use craft\base\Model;
 use craft\helpers\App;
 
 /**
- * Configured through config/typesense.php. Index definitions hold closures, so there is no CP settings form.
+ * Configured through config/site-search.php. Index definitions hold closures, so there is no CP settings form.
  */
 class Settings extends Model
 {
@@ -40,7 +40,7 @@ class Settings extends Model
     /** Turn off automatic sync on element save/delete, e.g. during big imports. */
     public bool $sync = true;
 
-    /** Log searches sent by the typesense/track partial. */
+    /** Log searches sent by the site-search/track partial. */
     public bool $analytics = true;
 
     /** Days to keep logged searches; garbage collection deletes older ones. */

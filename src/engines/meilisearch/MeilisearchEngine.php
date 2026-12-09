@@ -1,15 +1,15 @@
 <?php
 
-namespace reusser\typesense\engines\meilisearch;
+namespace reusser\search\engines\meilisearch;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\RequestException;
 use Psr\Http\Message\ResponseInterface;
-use reusser\typesense\engines\Capabilities;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\engines\Capabilities;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
 use RuntimeException;
 
 /**

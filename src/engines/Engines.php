@@ -1,12 +1,12 @@
 <?php
 
-namespace reusser\typesense\engines;
+namespace reusser\search\engines;
 
 use Closure;
 use InvalidArgumentException;
-use reusser\typesense\engines\meilisearch\MeilisearchEngine;
-use reusser\typesense\engines\typesense\TypesenseEngine;
-use reusser\typesense\models\Settings;
+use reusser\search\engines\meilisearch\MeilisearchEngine;
+use reusser\search\engines\typesense\TypesenseEngine;
+use reusser\search\models\Settings;
 
 /**
  * Builds the configured engine. More can be added from Plugin::EVENT_REGISTER_ENGINES.

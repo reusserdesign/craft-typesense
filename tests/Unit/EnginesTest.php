@@ -1,10 +1,10 @@
 <?php
 
-use reusser\typesense\engines\Engines;
-use reusser\typesense\engines\meilisearch\MeilisearchEngine;
-use reusser\typesense\engines\typesense\TypesenseEngine;
-use reusser\typesense\models\Settings;
-use reusser\typesense\tests\Support\InMemoryEngine;
+use reusser\search\engines\Engines;
+use reusser\search\engines\meilisearch\MeilisearchEngine;
+use reusser\search\engines\typesense\TypesenseEngine;
+use reusser\search\models\Settings;
+use reusser\search\tests\Support\InMemoryEngine;
 
 it('defaults to Typesense', function () {
     expect((new Settings)->engineHandle())->toBe('typesense');

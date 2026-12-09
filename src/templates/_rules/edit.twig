@@ -2,11 +2,11 @@
 {% import '_includes/forms' as forms %}
 {% set isPin = rule.type == 'pin' %}
 {% set title = (rule.id ?? false ? 'Edit ' : 'New ') ~ rule.type %}
-{% set crumbs = [{ label: 'Search rules', url: cpUrl("typesense/#{def.handle}") }] %}
+{% set crumbs = [{ label: 'Search rules', url: cpUrl("site-search/#{def.handle}") }] %}
 {% set fullPageForm = true %}
 
 {% block content %}
-    {{ actionInput('typesense/rules/save') }}
+    {{ actionInput('site-search/rules/save') }}
     {{ hiddenInput('index', def.handle) }}
     {{ hiddenInput('type', rule.type) }}
     {% if rule.id ?? false %}{{ hiddenInput('id', rule.id) }}{% endif %}
@@ -31,7 +31,7 @@
         }) }}
     {% elseif isPin %}
         {% if rule.query %}
-            <p><a href="{{ cpUrl("typesense/#{def.handle}", { q: rule.query }) }}">Preview results for “{{ rule.query }}”</a></p>
+            <p><a href="{{ cpUrl("site-search/#{def.handle}", { q: rule.query }) }}">Preview results for “{{ rule.query }}”</a></p>
         {% endif %}
         {{ forms.textField({
             label: 'Search',

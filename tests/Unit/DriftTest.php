@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Drift;
+use reusser\search\support\Drift;
 
 it('reports nothing when the index matches', function () {
     $drift = Drift::compare(['1-1', '2-1'], ['2-1', '1-1']);

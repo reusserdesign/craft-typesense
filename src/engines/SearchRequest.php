@@ -1,8 +1,8 @@
 <?php
 
-namespace reusser\typesense\engines;
+namespace reusser\search\engines;
 
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\models\IndexDefinition;
 
 /**
  * One search as the site asked for it, before any engine turns it into its own query.

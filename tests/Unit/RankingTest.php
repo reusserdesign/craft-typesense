@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Ranking;
+use reusser\search\support\Ranking;
 
 it('applies defaults: sum_score, weights from queryBy order, typo matches always included, no typos on numbers', function () {
     $params = Ranking::params([], ['title', 'summary', 'content'], 'hope');

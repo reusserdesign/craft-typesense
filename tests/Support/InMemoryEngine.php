@@ -1,12 +1,12 @@
 <?php
 
-namespace reusser\typesense\tests\Support;
+namespace reusser\search\tests\Support;
 
-use reusser\typesense\engines\Capabilities;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\support\Rules;
+use reusser\search\engines\Capabilities;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
+use reusser\search\support\Rules;
 
 /**
  * Test double that keeps indexes, aliases and rules in arrays and records imports and searches.

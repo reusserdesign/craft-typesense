@@ -1,8 +1,8 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\models\IndexDefinition;
 
 final class SearchParams
 {

@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Typesense 30 replaced per-collection synonyms and overrides with synonym and curation sets.

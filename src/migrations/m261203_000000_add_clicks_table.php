@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\migrations;
+namespace reusser\search\migrations;
 
 use craft\db\Migration;
 

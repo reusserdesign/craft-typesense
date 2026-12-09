@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\engines;
+namespace reusser\search\engines;
 
 /**
  * Features that differ between engines. Unsupported ones are skipped, not errors.

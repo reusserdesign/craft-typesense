@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\QueryLog;
+use reusser\search\support\QueryLog;
 
 it('normalizes queries for counting', function (?string $in, ?string $out) {
     expect(QueryLog::normalize($in))->toBe($out);

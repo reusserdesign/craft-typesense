@@ -1,9 +1,9 @@
 <?php
 
 use craft\elements\Entry;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\engines\typesense\TypesenseQuery;
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\engines\SearchRequest;
+use reusser\search\engines\typesense\TypesenseQuery;
+use reusser\search\models\IndexDefinition;
 
 function tsDef(): IndexDefinition
 {

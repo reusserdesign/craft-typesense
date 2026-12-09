@@ -12,11 +12,11 @@ Template code from umc1125. Rename the index (`content`), sections and translati
 {% if keywords %}
     {# Typesense ranks the top 1,000 matches; Craft paginates and renders them. Full snippets only for the 20 shown.
        Each facet's counts ignore its own filter. Don't put a {# #} comment inside the options hash: Twig won't parse it. #}
-    {% set typesense = craft.typesense.facetedSearch('content', keywords, {
+    {% set typesense = craft.siteSearch.facetedSearch('content', keywords, {
         perPage : 1000,
         snippets : { page : craft.app.request.pageNum, perPage : 20 },
         facets : ['section', 'language'],
-        filters : craft.typesense.requestFilters('content', { section : 'section', lang : 'language' }),
+        filters : craft.siteSearch.requestFilters('content', { section : 'section', lang : 'language' }),
     }) %}
     {% set sectionCounts = typesense.facet('section') %}
     {% set languageCounts = typesense.facet('language') %}
@@ -29,10 +29,10 @@ Template code from umc1125. Rename the index (`content`), sections and translati
     {% endif %}
 
     {% paginate results as pageInfo, pageEntries %}
-    {{ include('typesense/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
+    {{ include('site-search/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
     {% for result in pageEntries %}
         {% set snippet = typesense.safeHighlight(result.id, 'summary') ?? typesense.safeHighlight(result.id, 'content') %}
-        <h3><a href="{{ result.url }}"{% if typesense.error is null %} data-typesense-click="{{ craft.typesense.clickToken('content', keywords, result.id, pageInfo.first + loop.index0) }}"{% endif %}>{{ result.title }}</a></h3>
+        <h3><a href="{{ result.url }}"{% if typesense.error is null %} data-search-click="{{ craft.siteSearch.clickToken('content', keywords, result.id, pageInfo.first + loop.index0) }}"{% endif %}>{{ result.title }}</a></h3>
         {% if snippet %}<p>{{ snippet }}</p>{% endif %}
     {% endfor %}
 {% endif %}
@@ -42,7 +42,7 @@ Template code from umc1125. Rename the index (`content`), sections and translati
 
 ## Filter pills
 
-The quick version is `{{ include('typesense/filters', { result: typesense, field: 'section', label: 'Type' }) }}`; see the plugin README. Below is umc1125's own markup:
+The quick version is `{{ include('site-search/filters', { result: typesense, field: 'section', label: 'Type' }) }}`; see the plugin README. Below is umc1125's own markup:
 
 ```twig
 {% if sectionCounts|length > 1 %}
@@ -79,7 +79,7 @@ The site's global `li::before` list markers will usually show up on the pills; t
 ```twig
 {% set keywords = (craft.app.request.getQueryParam('keywords') ?? '')|trim %}
 {% if keywords|length >= 2 %}
-    {% set search = craft.typesense.search('content', keywords, { perPage : 5 }) %}
+    {% set search = craft.siteSearch.search('content', keywords, { perPage : 5 }) %}
     <div class="panel" data-total="{{ search.total }}" data-shown="{{ search.elements|length }}">
         {% for result in search.elements %}
             <a href="{{ result.url }}">{{ result.title }}</a>
@@ -95,7 +95,7 @@ Keep whatever HTML the existing JS expects.
 ```twig
 {% set keywordIds = null %}
 {% if searchKeywords %}
-    {% set typesense = craft.typesense.search('content', searchKeywords, { perPage : 1000, filters : { section : 'blogPostings', year : searchYearNumber } }) %}
+    {% set typesense = craft.siteSearch.search('content', searchKeywords, { perPage : 1000, filters : { section : 'blogPostings', year : searchYearNumber } }) %}
     {% set keywordIds = typesense.error is null ? (typesense.ids ?: [0]) : null %}
 {% endif %}
 

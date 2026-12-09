@@ -1,23 +1,23 @@
 <?php
 
-namespace reusser\typesense\utilities;
+namespace reusser\search\utilities;
 
 use Craft;
 use craft\base\Utility;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\ClickStats;
+use reusser\search\Plugin;
+use reusser\search\support\ClickStats;
 use Throwable;
 
-class TypesenseUtility extends Utility
+class SearchUtility extends Utility
 {
     public static function displayName(): string
     {
-        return 'Typesense';
+        return 'Site Search';
     }
 
     public static function id(): string
     {
-        return 'typesense';
+        return 'site-search';
     }
 
     public static function icon(): ?string
@@ -60,7 +60,7 @@ class TypesenseUtility extends Utility
             $error = $e->getMessage();
         }
 
-        return Craft::$app->getView()->renderTemplate('typesense/_utility', [
+        return Craft::$app->getView()->renderTemplate('site-search/_utility', [
             'rows' => $rows,
             'error' => $error,
             'engine' => $engineLabel,

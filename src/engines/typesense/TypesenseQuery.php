@@ -1,13 +1,13 @@
 <?php
 
-namespace reusser\typesense\engines\typesense;
+namespace reusser\search\engines\typesense;
 
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\support\FacetedQuery;
-use reusser\typesense\support\Paging;
-use reusser\typesense\support\SearchParams;
-use reusser\typesense\support\Snippets;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\SearchRequest;
+use reusser\search\support\FacetedQuery;
+use reusser\search\support\Paging;
+use reusser\search\support\SearchParams;
+use reusser\search\support\Snippets;
 
 /**
  * Turns a SearchRequest into the Typesense searches it takes (page chunks, facet counts, a snippet search),

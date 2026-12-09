@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use Craft;
 use craft\base\Component;
@@ -12,14 +12,14 @@ use craft\helpers\ElementHelper;
 use craft\helpers\Queue;
 use DateTime;
 use Generator;
-use reusser\typesense\jobs\RebuildIndex;
-use reusser\typesense\jobs\RepairIndex;
-use reusser\typesense\jobs\SyncBulkOp;
-use reusser\typesense\jobs\SyncElement;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\DocumentBuilder;
-use reusser\typesense\support\Drift;
+use reusser\search\jobs\RebuildIndex;
+use reusser\search\jobs\RepairIndex;
+use reusser\search\jobs\SyncBulkOp;
+use reusser\search\jobs\SyncElement;
+use reusser\search\models\IndexDefinition;
+use reusser\search\Plugin;
+use reusser\search\support\DocumentBuilder;
+use reusser\search\support\Drift;
 use Throwable;
 
 /**
@@ -303,7 +303,7 @@ class Sync extends Component
             $job->execute(Craft::$app->getQueue());
         } catch (Throwable $e) {
             // Never break a CP save because search is down.
-            Craft::error('Typesense sync failed: ' . $e->getMessage(), 'typesense');
+            Craft::error('Search sync failed: ' . $e->getMessage(), 'site-search');
         }
     }
 }

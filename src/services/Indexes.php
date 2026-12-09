@@ -1,15 +1,15 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use craft\base\Component;
 use craft\base\ElementInterface;
 use InvalidArgumentException;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\Plugin;
+use reusser\search\models\IndexDefinition;
+use reusser\search\Plugin;
 
 /**
- * Index definitions from config/typesense.php.
+ * Index definitions from config/site-search.php.
  */
 class Indexes extends Component
 {

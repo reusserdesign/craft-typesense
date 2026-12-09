@@ -1,17 +1,17 @@
 <?php
 
-namespace reusser\typesense\models;
+namespace reusser\search\models;
 
 use Closure;
 use craft\base\ElementInterface;
 use craft\elements\db\ElementQueryInterface;
 use InvalidArgumentException;
-use reusser\typesense\support\Ranking;
-use reusser\typesense\support\RuleRows;
-use reusser\typesense\support\Rules;
+use reusser\search\support\Ranking;
+use reusser\search\support\RuleRows;
+use reusser\search\support\Rules;
 
 /**
- * One index as declared in config/typesense.php.
+ * One index as declared in config/site-search.php.
  */
 final class IndexDefinition
 {

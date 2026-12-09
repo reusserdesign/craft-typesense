@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Rules;
+use reusser\search\support\Rules;
 
 it('builds multi-way and one-way synonyms with stable ids', function () {
     $rules = Rules::synonyms([

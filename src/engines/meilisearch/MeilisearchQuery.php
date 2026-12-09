@@ -1,15 +1,15 @@
 <?php
 
-namespace reusser\typesense\engines\meilisearch;
+namespace reusser\search\engines\meilisearch;
 
 use InvalidArgumentException;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\support\FacetedQuery;
-use reusser\typesense\support\Paging;
-use reusser\typesense\support\Ranking;
-use reusser\typesense\support\Snippets;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
+use reusser\search\support\FacetedQuery;
+use reusser\search\support\Paging;
+use reusser\search\support\Ranking;
+use reusser\search\support\Snippets;
 
 /**
  * Translates between the plugin and Meilisearch: index settings from a definition, multi-search queries from a

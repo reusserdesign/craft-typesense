@@ -1,8 +1,8 @@
 <?php
 
 use craft\elements\Entry;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
 
 function requestDef(): IndexDefinition
 {

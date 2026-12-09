@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Building snippets from long body text for every one of 1,000 ranked hits took most of a search's time

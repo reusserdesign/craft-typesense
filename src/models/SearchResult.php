@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\models;
+namespace reusser\search\models;
 
 use Closure;
 use Twig\Markup;

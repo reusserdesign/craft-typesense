@@ -1,12 +1,12 @@
 <?php
 
 use craft\elements\Entry;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\meilisearch\MeilisearchEngine;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\engines\typesense\TypesenseEngine;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\services\Indexer;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\meilisearch\MeilisearchEngine;
+use reusser\search\engines\SearchRequest;
+use reusser\search\engines\typesense\TypesenseEngine;
+use reusser\search\models\IndexDefinition;
+use reusser\search\services\Indexer;
 
 /**
  * The same behavior from every engine. Each runs only when its server is configured:

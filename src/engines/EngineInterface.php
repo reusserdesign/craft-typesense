@@ -1,8 +1,8 @@
 <?php
 
-namespace reusser\typesense\engines;
+namespace reusser\search\engines;
 
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\models\IndexDefinition;
 
 /**
  * A search backend. Everything the plugin needs from one, in plugin terms: an "index" is the engine's

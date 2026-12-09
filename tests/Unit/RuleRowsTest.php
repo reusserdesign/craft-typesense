@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\RuleRows;
+use reusser\search\support\RuleRows;
 
 it('splits words on commas and new lines', function () {
     expect(RuleRows::words("umc, Methodist\n united  methodist ,,"))->toBe(['umc', 'Methodist', 'united methodist']);

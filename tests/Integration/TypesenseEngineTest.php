@@ -1,10 +1,10 @@
 <?php
 
 use craft\elements\Entry;
-use reusser\typesense\engines\typesense\TypesenseEngine;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\services\Indexer;
-use reusser\typesense\engines\SearchRequest;
+use reusser\search\engines\typesense\TypesenseEngine;
+use reusser\search\models\IndexDefinition;
+use reusser\search\services\Indexer;
+use reusser\search\engines\SearchRequest;
 
 /**
  * Typesense-only behavior; shared behavior is in EngineContractTest. Runs against a real Typesense node. Skipped unless TYPESENSE_TEST_API_KEY is set.

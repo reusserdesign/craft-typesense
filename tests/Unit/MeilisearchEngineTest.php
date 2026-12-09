@@ -6,9 +6,9 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
-use reusser\typesense\engines\meilisearch\MeilisearchEngine;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\engines\meilisearch\MeilisearchEngine;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
 
 /**
  * @param  Response[]  $responses

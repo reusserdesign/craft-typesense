@@ -1,15 +1,15 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use Craft;
 use craft\base\Component;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\models\SearchResult;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\RequestFilters;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
+use reusser\search\models\SearchResult;
+use reusser\search\Plugin;
+use reusser\search\support\RequestFilters;
 use RuntimeException;
 use Throwable;
 
@@ -116,7 +116,7 @@ class Search extends Component
      */
     private function _failed(Throwable $e): array
     {
-        Craft::error('Search failed: ' . $e->getMessage(), 'typesense');
+        Craft::error('Search failed: ' . $e->getMessage(), 'site-search');
 
         return ['found' => 0, 'hits' => [], 'error' => $e->getMessage()];
     }

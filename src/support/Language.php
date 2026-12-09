@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Script-based language guessing. Cheap and reliable for non-Latin scripts; Latin-script languages

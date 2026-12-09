@@ -1,15 +1,15 @@
 <?php
 
-namespace reusser\typesense\controllers;
+namespace reusser\search\controllers;
 
 use Craft;
 use craft\web\Controller;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\QueryLog;
+use reusser\search\Plugin;
+use reusser\search\support\QueryLog;
 use yii\web\Response;
 
 /**
- * Receives the beacon from the typesense/track partial. A beacon rather than logging during render, so pages
+ * Receives the beacon from the site-search/track partial. A beacon rather than logging during render, so pages
  * Blitz serves from cache still count.
  */
 class SearchesController extends Controller

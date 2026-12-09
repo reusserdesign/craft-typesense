@@ -1,8 +1,8 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\models\IndexDefinition;
 
 /**
  * Disjunctive faceting: each facet's counts ignore its own filter but keep the others', so every option stays

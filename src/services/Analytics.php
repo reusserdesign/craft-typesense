@@ -1,14 +1,14 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use craft\base\Component;
 use craft\db\Query;
 use craft\helpers\Db;
 use DateTime;
-use reusser\typesense\migrations\Install;
-use reusser\typesense\support\ClickStats;
-use reusser\typesense\support\QueryLog;
+use reusser\search\migrations\Install;
+use reusser\search\support\ClickStats;
+use reusser\search\support\QueryLog;
 
 /**
  * What people search for, and which searches find nothing. Stores the query text only, nothing about the visitor.

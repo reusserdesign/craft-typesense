@@ -1,10 +1,10 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use Closure;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\engines\EngineInterface;
+use reusser\search\models\IndexDefinition;
 use Throwable;
 
 /**

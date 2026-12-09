@@ -1,7 +1,7 @@
 {#
-    One labeled row of filter links for a facet, from craft.typesense.facetedSearch().
+    One labeled row of filter links for a facet, from craft.siteSearch.facetedSearch().
 
-    {{ include('typesense/filters', {
+    {{ include('site-search/filters', {
         result : results,   // facetedSearch() result
         field : 'section',   // facet field
         param : 'section',   // query param (default: field)
@@ -11,7 +11,7 @@
         anchor : 'search-results',   // optional fragment added to links
     }) }}
 
-    Copy to templates/typesense/filters.twig to change the markup. Links keep the other query params and reset paging.
+    Copy to templates/site-search/filters.twig to change the markup. Links keep the other query params and reset paging.
     The row only shows when there are at least two values.
 #}
 {% set param = param ?? field %}

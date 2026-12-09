@@ -1,10 +1,10 @@
 <?php
 
-use reusser\typesense\tests\Support\InMemoryEngine;
+use reusser\search\tests\Support\InMemoryEngine;
 
 use craft\elements\Entry;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\services\Indexer;
+use reusser\search\models\IndexDefinition;
+use reusser\search\services\Indexer;
 
 function contentDef(): IndexDefinition
 {

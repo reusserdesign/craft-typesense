@@ -1,11 +1,11 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 use InvalidArgumentException;
 
 /**
- * Turns `synonyms` and `pins` from config/typesense.php into Typesense synonym and override payloads.
+ * Turns `synonyms` and `pins` from config/site-search.php into Typesense synonym and override payloads.
  * Ids start with `cfg-` so a sync only replaces rules that came from config.
  */
 final class Rules

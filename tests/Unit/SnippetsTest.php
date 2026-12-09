@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Snippets;
+use reusser\search\support\Snippets;
 
 $params = [
     'q' => 'hope', 'query_by' => 'title,summary,content,embedding', 'highlight_fields' => 'title,summary,content',

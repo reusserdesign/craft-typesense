@@ -3,14 +3,14 @@
 /**
  * Typesense indexes for this site. Example from umc1125; adapt section handles, fields and priorities per site.
  *
- * After changing a schema or transformer: `php craft typesense/index/rebuild`
+ * After changing a schema or transformer: `php craft site-search/index/rebuild`
  */
 
 use craft\elements\db\EntryQuery;
 use craft\elements\Entry;
 use craft\helpers\App;
-use reusser\typesense\support\ElementText;
-use reusser\typesense\support\Language;
+use reusser\search\support\ElementText;
+use reusser\search\support\Language;
 
 // worshipSections are fragments of a worship service; their text is folded into the parent `worship` doc instead.
 $noIndexSections = ['search', 'worshipSections'];

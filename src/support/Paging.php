@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Typesense returns at most 250 hits per search. Bigger pages go out as several offset/limit searches in one

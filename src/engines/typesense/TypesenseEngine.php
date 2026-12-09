@@ -1,13 +1,13 @@
 <?php
 
-namespace reusser\typesense\engines\typesense;
+namespace reusser\search\engines\typesense;
 
-use reusser\typesense\engines\Capabilities;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\engines\SearchRequest;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\support\Rules;
-use reusser\typesense\support\ServerVersion;
+use reusser\search\engines\Capabilities;
+use reusser\search\engines\EngineInterface;
+use reusser\search\engines\SearchRequest;
+use reusser\search\models\IndexDefinition;
+use reusser\search\support\Rules;
+use reusser\search\support\ServerVersion;
 use RuntimeException;
 use Typesense\Client;
 use Typesense\CurationSet;

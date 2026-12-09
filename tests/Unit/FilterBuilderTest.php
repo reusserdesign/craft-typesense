@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\FilterBuilder;
+use reusser\search\support\FilterBuilder;
 
 it('returns empty string for no filters', function () {
     expect(FilterBuilder::build([]))->toBe('');

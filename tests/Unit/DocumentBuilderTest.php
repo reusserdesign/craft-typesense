@@ -1,7 +1,7 @@
 <?php
 
-use reusser\typesense\support\DocumentBuilder;
-use reusser\typesense\support\ElementText;
+use reusser\search\support\DocumentBuilder;
+use reusser\search\support\ElementText;
 
 it('adds id, elementId and siteId', function () {
     $doc = DocumentBuilder::build(['title' => 'Hello'], 12, 1);

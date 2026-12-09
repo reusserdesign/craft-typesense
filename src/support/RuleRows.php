@@ -1,9 +1,9 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
- * Synonyms and pins edited in the CP: validates rows and turns them into the same shape as config/typesense.php.
+ * Synonyms and pins edited in the CP: validates rows and turns them into the same shape as config/site-search.php.
  */
 final class RuleRows
 {

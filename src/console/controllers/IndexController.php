@@ -1,15 +1,15 @@
 <?php
 
-namespace reusser\typesense\console\controllers;
+namespace reusser\search\console\controllers;
 
 use Craft;
 use craft\console\Controller;
 use craft\helpers\DateTimeHelper;
 use DateTime;
 use craft\helpers\Console;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\SweepWindow;
+use reusser\search\models\IndexDefinition;
+use reusser\search\Plugin;
+use reusser\search\support\SweepWindow;
 use Throwable;
 use yii\console\ExitCode;
 
@@ -133,7 +133,7 @@ class IndexController extends Controller
     }
 
     /**
-     * Pushes synonyms and pins from config/typesense.php to the live collection. Rebuilds do this too.
+     * Pushes synonyms and pins from config/site-search.php to the live collection. Rebuilds do this too.
      */
     public function actionRules(): int
     {
@@ -184,7 +184,7 @@ class IndexController extends Controller
         $defs = $this->index ? [$indexes->get($this->index)] : $indexes->all();
 
         if ($defs === []) {
-            $this->stderr("No indexes configured in config/typesense.php\n", Console::FG_RED);
+            $this->stderr("No indexes configured in config/site-search.php\n", Console::FG_RED);
 
             return ExitCode::CONFIG;
         }

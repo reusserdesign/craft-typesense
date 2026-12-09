@@ -1,13 +1,13 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Suggested searches from analytics. These end up on every page, so anything a visitor could push in
  * (by replaying a beacon) or that could be personal is filtered out:
  * - searched on several different days, so a burst of replays doesn't count
  * - found something, 3–40 characters, no emails, links, domains or long digit runs
- * The caller also checks every word appears in an indexed title (see TypesenseVariable::popularSearches()).
+ * The caller also checks every word appears in an indexed title (see SearchVariable::popularSearches()).
  */
 final class PopularSearches
 {

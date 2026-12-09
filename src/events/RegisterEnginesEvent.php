@@ -1,9 +1,9 @@
 <?php
 
-namespace reusser\typesense\events;
+namespace reusser\search\events;
 
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\models\Settings;
+use reusser\search\engines\EngineInterface;
+use reusser\search\models\Settings;
 use yii\base\Event;
 
 /**

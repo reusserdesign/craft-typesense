@@ -1,17 +1,17 @@
 <?php
 
-namespace reusser\typesense\controllers;
+namespace reusser\search\controllers;
 
 use Craft;
 use craft\web\Controller;
-use reusser\typesense\Plugin;
+use reusser\search\Plugin;
 use yii\web\Response;
 
 class IndexesController extends Controller
 {
     public function beforeAction($action): bool
     {
-        $this->requirePermission('utility:typesense');
+        $this->requirePermission('utility:site-search');
 
         return parent::beforeAction($action);
     }
