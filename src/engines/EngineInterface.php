@@ -23,8 +23,12 @@ interface EngineInterface
 
     public const MEILISEARCH = 'meilisearch';
 
+    public const OPENSEARCH = 'opensearch';
+
+    public const ELASTICSEARCH = 'elasticsearch';
+
     /** Handles that may key engine-specific `params`. */
-    public const HANDLES = [self::TYPESENSE, self::MEILISEARCH, 'algolia', 'elasticsearch', 'opensearch'];
+    public const HANDLES = [self::TYPESENSE, self::MEILISEARCH, self::ELASTICSEARCH, self::OPENSEARCH];
 
     public function handle(): string;
 

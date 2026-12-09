@@ -1,6 +1,7 @@
 <?php
 
 use reusser\search\engines\Engines;
+use reusser\search\engines\opensearch\OpenSearchEngine;
 use reusser\search\engines\meilisearch\MeilisearchEngine;
 use reusser\search\engines\typesense\TypesenseEngine;
 use reusser\search\models\Settings;
@@ -16,7 +17,10 @@ it('reads the engine from settings', function () {
 
 it('builds the built-in engines', function () {
     expect(Engines::make('typesense', new Settings(['apiKey' => 'x']), Engines::defaults()))->toBeInstanceOf(TypesenseEngine::class)
-        ->and(Engines::make('meilisearch', new Settings(['meilisearchUrl' => 'http://localhost:7700']), Engines::defaults()))->toBeInstanceOf(MeilisearchEngine::class);
+        ->and(Engines::make('meilisearch', new Settings(['meilisearchUrl' => 'http://localhost:7700']), Engines::defaults()))->toBeInstanceOf(MeilisearchEngine::class)
+        ->and(Engines::make('opensearch', new Settings, Engines::defaults())->handle())->toBe('opensearch')
+        ->and(Engines::make('elasticsearch', new Settings, Engines::defaults()))->toBeInstanceOf(OpenSearchEngine::class)
+        ->and(Engines::make('elasticsearch', new Settings, Engines::defaults())->handle())->toBe('elasticsearch');
 });
 
 it('builds a registered engine', function () {

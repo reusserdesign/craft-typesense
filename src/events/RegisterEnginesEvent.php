@@ -7,7 +7,7 @@ use reusser\search\models\Settings;
 use yii\base\Event;
 
 /**
- * Add an engine: `$event->engines['algolia'] = fn (Settings $settings) => new AlgoliaEngine(...);`
+ * Add an engine: `$event->engines['vespa'] = fn (Settings $settings) => new VespaEngine(...);`
  */
 class RegisterEnginesEvent extends Event
 {

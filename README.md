@@ -95,26 +95,30 @@ After changing a schema or transformer, rebuild.
 
 ## Engines
 
-Typesense is the default. Meilisearch is built in too; switch with one env var and rebuild:
+Typesense is the default. Pick another with `SEARCH_ENGINE` and rebuild (`php craft site-search/index/rebuild`):
 
-```dotenv
-SEARCH_ENGINE="meilisearch"
-MEILISEARCH_URL="http://localhost:7700"
-MEILISEARCH_API_KEY=""      # master or admin key
-```
+| `SEARCH_ENGINE` | Env vars |
+| --- | --- |
+| `typesense` | `TYPESENSE_HOST`, `TYPESENSE_PORT`, `TYPESENSE_PROTOCOL`, `TYPESENSE_API_KEY` |
+| `meilisearch` | `MEILISEARCH_URL`, `MEILISEARCH_API_KEY` |
+| `opensearch` | `OPENSEARCH_URL`, and `OPENSEARCH_USERNAME` + `OPENSEARCH_PASSWORD` or `OPENSEARCH_API_KEY` |
+| `elasticsearch` (7+) | `ELASTICSEARCH_URL`, and `ELASTICSEARCH_USERNAME` + `ELASTICSEARCH_PASSWORD` or `ELASTICSEARCH_API_KEY` |
 
-```bash
-php craft site-search/index/rebuild
-```
+Index config, filters, facets, highlights, the typo notice and the Twig API are the same on all of them. What differs:
 
-Index config, filters, facets, sort and the Twig API are the same on both. Differences on Meilisearch:
+| | Typesense | Meilisearch | OpenSearch / Elasticsearch |
+| --- | --- | --- | --- |
+| Pins | ✓ | — | ✓ |
+| Field weights (`ranking.weights`) | ✓ | queryBy order | ✓ |
+| `semantic`, `ranking.preferLanguage` | ✓ | — | — |
+| Hand-made synonyms survive a sync | ✓ | — | — |
 
-- **Pins** aren't supported. They stay saved and the rules page says they have no effect.
-- **Field weights** (`ranking.weights`) are ignored; `queryBy` order ranks fields instead.
-- **Synonyms** replace the index's whole synonym map, including any added outside the plugin.
-- **`semantic`**, **`ranking.preferLanguage`** and Typesense `searchParams` don't apply.
-- **Aliases** don't exist: the alias name is a real index, and a rebuild swaps the new index's contents into it.
-- Pages over 100 results skip highlights unless you pass `snippets`.
+Unsupported features are skipped, not errors. The rules page says when pins have no effect.
+
+Notes:
+- **Meilisearch** has no aliases: the alias is a real index, and a rebuild swaps the new index into it.
+- **OpenSearch/Elasticsearch** keep synonyms and pins in the index mapping's `_meta` and apply them at query time, so editing them never needs a reindex. `filters.raw` is a query DSL clause as JSON.
+- Pages over 100 results skip highlights on Meilisearch and OpenSearch unless you pass `snippets`.
 
 `params` and `filters.raw` go straight to the engine. Flat `params` are Typesense params; key them by engine
 for others: `params: {num_typos: 0, meilisearch: {matchingStrategy: 'all'}}`.
@@ -129,7 +133,7 @@ use reusser\search\Plugin;
 use yii\base\Event;
 
 Event::on(Plugin::class, Plugin::EVENT_REGISTER_ENGINES, function (RegisterEnginesEvent $event) {
-    $event->engines['algolia'] = fn ($settings) => new AlgoliaEngine(/* ... */);
+    $event->engines['vespa'] = fn ($settings) => new VespaEngine(/* ... */);
 });
 ```
 
@@ -315,7 +319,8 @@ If the page shows snippets, add `snippets: { page: craft.app.request.pageNum, pe
 ```bash
 vendor/bin/pest --no-progress --compact
 # integration suites against real servers (each skips when its env var is unset)
-# MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… also runs the shared contract on Meilisearch
+# MEILISEARCH_TEST_URL / MEILISEARCH_TEST_KEY, OPENSEARCH_TEST_URL
+# also run the shared contract (tests/Integration/EngineContractTest.php) on those engines
 TYPESENSE_TEST_API_KEY=xyz vendor/bin/pest --no-progress --compact --testsuite=Integration
 ```
 
