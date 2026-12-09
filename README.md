@@ -75,6 +75,48 @@ return [
 
 After changing a schema or transformer, rebuild.
 
+## Engines
+
+Typesense is the default. Meilisearch is built in too; switch with one env var and rebuild:
+
+```dotenv
+SEARCH_ENGINE="meilisearch"
+MEILISEARCH_URL="http://localhost:7700"
+MEILISEARCH_API_KEY=""      # master or admin key
+```
+
+```bash
+php craft typesense/index/rebuild
+```
+
+Index config, filters, facets, sort and the Twig API are the same on both. Differences on Meilisearch:
+
+- **Pins** aren't supported. They stay saved and the rules page says they have no effect.
+- **Field weights** (`ranking.weights`) are ignored; `queryBy` order ranks fields instead.
+- **Synonyms** replace the index's whole synonym map, including any added outside the plugin.
+- **`semantic`**, **`ranking.preferLanguage`** and Typesense `searchParams` don't apply.
+- **Aliases** don't exist: the alias name is a real index, and a rebuild swaps the new index's contents into it.
+- Pages over 100 results skip highlights unless you pass `snippets`.
+
+`params` and `filters.raw` go straight to the engine. Flat `params` are Typesense params; key them by engine
+for others: `params: {num_typos: 0, meilisearch: {matchingStrategy: 'all'}}`.
+
+### Adding an engine
+
+Implement `reusser\typesense\engines\EngineInterface` and register it:
+
+```php
+use reusser\typesense\events\RegisterEnginesEvent;
+use reusser\typesense\Plugin;
+use yii\base\Event;
+
+Event::on(Plugin::class, Plugin::EVENT_REGISTER_ENGINES, function (RegisterEnginesEvent $event) {
+    $event->engines['algolia'] = fn ($settings) => new AlgoliaEngine(/* ... */);
+});
+```
+
+`tests/Integration/EngineContractTest.php` is the behavior every engine must match; add yours to its dataset.
+
 ## Ranking
 
 Each index gets sensible ranking by default, with no config:
@@ -254,7 +296,8 @@ If the page shows snippets, add `snippets: { page: craft.app.request.pageNum, pe
 
 ```bash
 vendor/bin/pest --no-progress --compact
-# integration suite against a real node
+# integration suites against real servers (each skips when its env var is unset)
+# MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… also runs the shared contract on Meilisearch
 TYPESENSE_TEST_API_KEY=xyz vendor/bin/pest --no-progress --compact --testsuite=Integration
 ```
 
