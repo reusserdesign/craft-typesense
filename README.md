@@ -30,14 +30,20 @@ unchanged: they configure the Typesense engine.
 
 ## Screenshots
 
-Taken from a demo Craft 5 site (fictional outdoor-gear journal, 33 entries) on Typesense 30.
+Taken from a demo Craft 5 site (fictional outdoor-gear journal, 33 entries) on Typesense 29.
 
 | | |
 |---|---|
 | ![Search with typo correction, section and year facets, and highlights](docs/screenshots/search-typo-correction.png) | ![Faceted search filtered to one section](docs/screenshots/search-facets.png) |
-| Misspelled search with the "Showing results for" notice, `typesense/filters` facets and `safeHighlight()` | Facet counts ignore their own filter, so other sections stay visible |
-| ![Search rules in the control panel](docs/screenshots/cp-rules.png) | ![Utilities → Typesense](docs/screenshots/cp-utility.png) |
-| Search rules: live top results for a query, synonyms, pins and redirects | Utilities → Typesense: drift counts, rebuild, and search analytics |
+| Front end: misspelled search with the "Showing results for" notice, `site-search/filters` facets and `safeHighlight()` | Facet counts ignore their own filter, so other sections stay visible |
+| ![Site Search overview](docs/screenshots/cp-overview.png) | ![Search terms](docs/screenshots/cp-terms.png) |
+| Overview: health check, last 30 days, and searches that need attention | Search terms: what visitors searched for, filterable to found nothing / nobody clicked |
+| ![Test a search](docs/screenshots/cp-test.png) | ![Promoted results](docs/screenshots/cp-promoted.png) |
+| Test a search: live results with the similar words and promoted pages that kicked in | Promoted results (pins) |
+| ![Similar words](docs/screenshots/cp-similar-words.png) | ![Redirects](docs/screenshots/cp-redirects.png) |
+| Similar words (synonyms), two-way and one-way | Redirects |
+| ![Indexes](docs/screenshots/cp-indexes.png) | ![Settings](docs/screenshots/cp-settings.png) |
+| Indexes: status, drift counts and rebuild | Settings: read-only view of engine and index config |
 
 ## Install
 
