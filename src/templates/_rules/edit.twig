@@ -2,7 +2,11 @@
 {% import '_includes/forms' as forms %}
 {% set isPin = rule.type == 'pin' %}
 {% set title = (rule.id ?? false ? 'Edit ' : 'New ') ~ rule.type %}
-{% set crumbs = [{ label: 'Search rules', url: cpUrl("site-search/#{def.handle}") }] %}
+{% set crumbs = [
+    { label: 'Site Search', url: cpUrl('site-search') },
+    { label: 'Rules', url: cpUrl("site-search/rules/#{def.handle}") },
+] %}
+{% set selectedSubnavItem = 'rules' %}
 {% set fullPageForm = true %}
 
 {% block content %}
@@ -31,7 +35,7 @@
         }) }}
     {% elseif isPin %}
         {% if rule.query %}
-            <p><a href="{{ cpUrl("site-search/#{def.handle}", { q: rule.query }) }}">Preview results for “{{ rule.query }}”</a></p>
+            <p><a href="{{ cpUrl("site-search/rules/#{def.handle}", { q: rule.query }) }}">Preview results for “{{ rule.query }}”</a></p>
         {% endif %}
         {{ forms.textField({
             label: 'Search',

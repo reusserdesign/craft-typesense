@@ -1,0 +1,74 @@
+{% extends 'site-search/_cp/_layout' %}
+{% import 'site-search/_cp/_macros' as m %}
+{% set title = 'Analytics' %}
+{% set selectedSubnavItem = 'analytics' %}
+{% set tabs = {
+    top: { label: 'Top searches', url: '#top' },
+    zero: { label: 'No results (' ~ zeroSearches|length ~ ')', url: '#zero' },
+    unclicked: { label: 'Nobody clicked (' ~ unclicked|length ~ ')', url: '#unclicked' },
+} %}
+
+{% block actionButton %}
+    <div class="btngroup ss-ranges">
+        {% for range in ranges %}
+            <a class="btn{{ range == days ? ' active' }}" href="{{ cpUrl('site-search/analytics', { days: range }) }}">{{ range }} days</a>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if not enabled %}
+        <p class="warning">Analytics is off. Set <code>analytics</code> to true in <code>config/site-search.php</code>.</p>
+    {% endif %}
+
+    <div class="ss-cards">
+        {{ m.stat(summary.searches|number_format, 'searches') }}
+        {{ m.stat(summary.queries|number_format, 'different searches') }}
+        {{ m.stat((summary.zeroRate * 100)|round ~ '%', 'found nothing') }}
+        {{ m.stat((summary.ctr * 100)|round ~ '%', 'led to a click') }}
+    </div>
+
+    <div id="top">
+        {% if topSearches is empty %}
+            <p class="light">Nothing logged in the last {{ days }} days. Add <code>{{ "{{ include('site-search/track', {...}) }}" }}</code> to the search results template.</p>
+        {% else %}
+            <p class="light">Clicked: share of searches followed by a click. Position: average rank of the clicked result. Needs <code>data-search-click</code> on result links.</p>
+            <table class="data fullwidth">
+                <thead><tr><th>Search</th><th>Index</th><th>Times</th><th>Results</th><th>Clicked</th><th>Position</th>{% if canEditRules %}<th></th>{% endif %}</tr></thead>
+                <tbody>
+                    {% for row in topSearches %}
+                        <tr>
+                            <td>{{ row.query }}</td><td><code>{{ row.indexHandle }}</code></td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
+                            <td>{{ (row.ctr * 100)|round }}%</td><td>{{ row.position ?? '—' }}</td>
+                            {% if canEditRules %}<td class="thin nowrap">{{ m.ruleLinks(row) }}</td>{% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+
+    {% for id, table in {
+        zero: { rows: zeroSearches, note: 'Searches that found nothing. Candidates for a synonym, a pin, or new content.' },
+        unclicked: { rows: unclicked, note: 'Searched at least twice, found results, nobody clicked. The results are probably wrong; try a pin.' },
+    } %}
+        <div id="{{ id }}" class="hidden">
+            <p class="light">{{ table.note }}</p>
+            {% if table.rows is empty %}
+                <p class="light">None in the last {{ days }} days.</p>
+            {% else %}
+                <table class="data fullwidth">
+                    <thead><tr><th>Search</th><th>Index</th><th>Times</th><th>Results</th>{% if canEditRules %}<th></th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for row in table.rows %}
+                            <tr>
+                                <td>{{ row.query }}</td><td><code>{{ row.indexHandle }}</code></td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
+                                {% if canEditRules %}<td class="thin nowrap">{{ m.ruleLinks(row) }}</td>{% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    {% endfor %}
+{% endblock %}
