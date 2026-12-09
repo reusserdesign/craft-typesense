@@ -119,6 +119,30 @@ class Settings extends Model
         ];
     }
 
+    /**
+     * Which env vars the current engine reads and whether each is set. Never returns values.
+     *
+     * @return array<string, array{env: string|null, set: bool}>
+     */
+    public function envStatus(): array
+    {
+        $engine = $this->engineHandle();
+        $props = match ($engine) {
+            'meilisearch' => ['meilisearchUrl', 'meilisearchApiKey'],
+            'opensearch', 'elasticsearch' => array_map(fn (string $p) => $engine . $p, ['Url', 'Username', 'Password', 'ApiKey']),
+            default => ['host', 'port', 'protocol', 'apiKey'],
+        };
+
+        $status = [];
+        foreach ($props as $prop) {
+            $raw = (string) $this->{$prop};
+            $env = str_starts_with($raw, '$') ? substr($raw, 1) : null;
+            $status[$prop] = ['env' => $env, 'set' => $this->_env($raw) !== ''];
+        }
+
+        return $status;
+    }
+
     public function prefix(): string
     {
         $prefix = App::parseEnv($this->indexPrefix);

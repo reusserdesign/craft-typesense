@@ -5,7 +5,7 @@ namespace reusser\search\utilities;
 use Craft;
 use craft\base\Utility;
 use reusser\search\Plugin;
-use reusser\search\support\ClickStats;
+use reusser\search\support\IndexStatus;
 use Throwable;
 
 class SearchUtility extends Utility
@@ -31,10 +31,6 @@ class SearchUtility extends Utility
         $rows = [];
         $error = null;
         $engineLabel = $plugin->getSettings()->engineHandle();
-        $withClicks = $plugin->analytics->withClicks();
-        $topSearches = array_slice($withClicks, 0, 25);
-        $unclicked = array_slice(ClickStats::unclicked($withClicks), 0, 25);
-        $zeroSearches = $plugin->analytics->top(zeroOnly: true);
 
         try {
             $engine = $plugin->indexer->engine();
@@ -44,17 +40,8 @@ class SearchUtility extends Utility
             foreach ($plugin->indexes->all() as $def) {
                 $alias = $plugin->indexer->collectionName($def);
                 $collection = $engine->resolve($alias);
-                $drift = $collection ? $plugin->sync->drift($def) : null;
-                $rows[] = [
-                    'handle' => $def->handle,
-                    'alias' => $alias,
-                    'collection' => $collection,
-                    'docs' => $collection ? ($counts[$collection] ?? 0) : null,
-                    'eligible' => $def->query()->count(),
-                    'missing' => $drift ? count($drift->missing) : null,
-                    'stale' => $drift ? count($drift->stale) : null,
-                    'sample' => $drift?->sample() ?? [],
-                ];
+                // No drift check here: that lists every document id. The Indexes page has it.
+                $rows[] = IndexStatus::row($def->handle, $alias, $collection, $collection ? ($counts[$collection] ?? 0) : null, 0, null);
             }
         } catch (Throwable $e) {
             $error = $e->getMessage();
@@ -64,11 +51,6 @@ class SearchUtility extends Utility
             'rows' => $rows,
             'error' => $error,
             'engine' => $engineLabel,
-            'topSearches' => $topSearches,
-            'zeroSearches' => $zeroSearches,
-            'unclicked' => $unclicked,
-            'analytics' => $plugin->getSettings()->analytics,
-            'canEditRules' => Craft::$app->getUser()->checkPermission(Plugin::PERMISSION_RULES),
         ]);
     }
 }

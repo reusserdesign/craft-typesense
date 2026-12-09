@@ -1,108 +1,23 @@
+{% import 'site-search/_cp/_macros' as m %}
 {% if error %}
-    <div class="readable">
-        <p class="error">Can’t reach the search engine ({{ engine }}): {{ error }}</p>
-        <p>Check the connection settings in <code>.env</code>.</p>
-    </div>
-{% elseif rows is empty %}
-    <p>No indexes configured. Add them to <code>config/site-search.php</code>.</p>
+    {{ m.engineError(engine, error) }}
 {% else %}
-    <p class="light">Engine: {{ engine }}</p>
-    <table class="data fullwidth">
-        <thead>
-            <tr>
-                <th>Index</th>
-                <th>Collection</th>
-                <th>Indexed</th>
-                <th>Eligible</th>
-                <th>Missing</th>
-                <th>Stale</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in rows %}
-                <tr>
-                    <th><code>{{ row.handle }}</code></th>
-                    <td><code>{{ row.collection ?? '—' }}</code></td>
-                    <td>{{ row.docs ?? '—' }}</td>
-                    <td>{{ row.eligible }}</td>
-                    {% set drifted = row.missing or row.stale %}
-                    <td{% if row.missing %} class="warning"{% endif %}>{{ row.missing ?? '—' }}</td>
-                    <td{% if row.stale %} class="error"{% endif %}{% if row.sample %} title="{{ row.sample|join(', ') }}"{% endif %}>{{ row.stale ?? '—' }}</td>
-                    <td class="thin nowrap">
-                        {% if drifted %}
-                            <form method="post" style="display: inline;">
-                                {{ csrfInput() }}
-                                {{ actionInput('site-search/indexes/repair') }}
-                                {{ hiddenInput('handle', row.handle) }}
-                                <button type="submit" class="btn small">Repair</button>
-                            </form>
-                        {% endif %}
-                        <form method="post" style="display: inline;">
-                            {{ csrfInput() }}
-                            {{ actionInput('site-search/indexes/rebuild') }}
-                            {{ hiddenInput('handle', row.handle) }}
-                            <button type="submit" class="btn small">Rebuild</button>
-                        </form>
-                    </td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    <p class="light">“Eligible” counts elements across all sites. Missing: should be indexed but isn’t (also counts elements the transformer leaves out). Stale: indexed but no longer belongs, so search shows it. Repair re-syncs just those elements; rebuilds swap in a fresh collection. Both run in the queue with no downtime.</p>
-{% endif %}
-
-{% if analytics %}
-    <hr>
-    <h2>Searches, last 30 days</h2>
-    {% if topSearches is empty %}
-        <p class="light">Nothing logged yet. Add <code>{{ "{{ include('site-search/track', {...}) }}" }}</code> to the search results template.</p>
-    {% else %}
-        <h3>Most searched</h3>
-        <p class="light">Clicked: share of searches followed by a click on a result. Position: where the clicked result was, on average. Needs <code>data-search-click</code> on result links.</p>
+    <p><span class="status green"></span>Connected to <strong>{{ engine }}</strong>.</p>
+    {% if rows is not empty %}
         <table class="data fullwidth">
-            <thead><tr><th>Query</th><th>Searches</th><th>Results</th><th>Clicked</th><th>Position</th></tr></thead>
+            <thead><tr><th>Index</th><th>Status</th><th>Documents</th><th></th></tr></thead>
             <tbody>
-                {% for row in topSearches %}
+                {% for row in rows %}
                     <tr>
-                        <td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
-                        <td>{{ (row.ctr * 100)|round }}%</td><td>{{ row.position ?? '—' }}</td>
+                        <th><code>{{ row.handle }}</code></th>
+                        <td class="nowrap">{{ m.state(row) }}</td>
+                        <td>{{ row.docs is not null ? row.docs|number_format : '—' }}</td>
+                        <td class="thin nowrap">{{ m.indexButtons(row) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
-
-        <div class="flex flex-nowrap" style="align-items: flex-start; gap: 24px; margin-top: 24px;">
-            {% for table in [
-                { title: 'No results', rows: zeroSearches, note: 'Candidates for a synonym, a pin, or new content.' },
-                { title: 'Nobody clicked', rows: unclicked, note: 'Searched at least twice, found results, no clicks. The results are probably wrong; try a pin.' },
-            ] %}
-                <div style="flex: 1;">
-                    <h3>{{ table.title }}</h3>
-                    <p class="light">{{ table.note }}</p>
-                    {% if table.rows is empty %}
-                        <p class="light">None.</p>
-                    {% else %}
-                        <table class="data fullwidth">
-                            <thead><tr><th>Query</th><th>Searches</th><th>Results</th>{% if canEditRules %}<th></th>{% endif %}</tr></thead>
-                            <tbody>
-                                {% for row in table.rows %}
-                                    <tr>
-                                        <td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
-                                        {% if canEditRules %}
-                                            <td class="thin nowrap">
-                                                <a href="{{ cpUrl("site-search/#{row.indexHandle}", { q: row.query }) }}">Test</a> ·
-                                                <a href="{{ cpUrl("site-search/#{row.indexHandle}/synonym/new", { query: row.query }) }}">Synonym</a> ·
-                                                <a href="{{ cpUrl("site-search/#{row.indexHandle}/pin/new", { query: row.query }) }}">Pin</a>
-                                            </td>
-                                        {% endif %}
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    {% endif %}
-                </div>
-            {% endfor %}
-        </div>
     {% endif %}
 {% endif %}
+<p style="margin-top: 16px;"><a class="btn" href="{{ cpUrl('site-search') }}">Open Site Search →</a></p>
+<p class="light">Index details, analytics and settings moved to the Site Search section.</p>

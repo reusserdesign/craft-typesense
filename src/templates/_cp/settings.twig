@@ -1,0 +1,65 @@
+{% extends 'site-search/_cp/_layout' %}
+{% set title = 'Settings' %}
+{% set selectedSubnavItem = 'settings' %}
+
+{% block actionButton %}
+    <form method="post">
+        {{ csrfInput() }}{{ actionInput('site-search/cp/test-connection') }}
+        <button type="submit" class="btn submit">Test connection</button>
+    </form>
+{% endblock %}
+
+{% block content %}
+    <p class="light">Read-only. Change these in <code>.env</code> and <code>config/site-search.php</code>.</p>
+
+    <h2>Engine</h2>
+    <table class="data fullwidth">
+        <tbody>
+            <tr><th class="thin nowrap">Engine</th><td><code>{{ engineHandle }}</code> <span class="light">(<code>SEARCH_ENGINE</code>)</span></td></tr>
+            <tr><th class="thin nowrap">Index prefix</th><td>{% if prefix %}<code>{{ prefix }}</code>{% else %}<span class="light">none</span>{% endif %}</td></tr>
+            {% for prop, item in env %}
+                <tr>
+                    <th class="thin nowrap">{{ prop }}</th>
+                    <td>
+                        {% if item.env %}<code>{{ item.env }}</code>{% else %}<span class="light">config file</span>{% endif %}
+                        {% if item.set %}<span class="status green" style="margin-left: 8px;"></span>set{% else %}<span class="status" style="margin-left: 8px;"></span><span class="light">not set</span>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2>Behavior</h2>
+    <table class="data fullwidth">
+        <tbody>
+            <tr><th class="thin nowrap">Sync on save</th><td>{{ settings.sync ? 'On' : 'Off' }}</td></tr>
+            <tr><th class="thin nowrap">Use queue</th><td>{{ settings.queue ? 'On' : 'Off' }}</td></tr>
+            <tr><th class="thin nowrap">Batch size</th><td>{{ settings.batchSize }}</td></tr>
+            <tr><th class="thin nowrap">Timeouts</th><td>{{ settings.timeout }}s read · {{ settings.writeTimeout }}s write</td></tr>
+            <tr><th class="thin nowrap">Analytics</th><td>{{ settings.analytics ? 'On, kept ' ~ settings.analyticsRetentionDays ~ ' days' : 'Off' }}</td></tr>
+        </tbody>
+    </table>
+
+    <h2>Indexes</h2>
+    {% if indexes is empty %}
+        <p>None configured.</p>
+    {% else %}
+        <table class="data fullwidth">
+            <thead><tr><th>Handle</th><th>Element type</th><th>Searches</th><th>Facets</th><th>Synonyms</th><th>Pins</th><th>Redirects</th></tr></thead>
+            <tbody>
+                {% for handle, def in indexes %}
+                    <tr>
+                        <th><code>{{ handle }}</code></th>
+                        <td><code>{{ def.elementType|split('\\')|last }}</code></td>
+                        <td>{{ def.queryBy|join(', ') }}</td>
+                        <td>{{ def.facetFields()|join(', ') ?: '—' }}</td>
+                        <td>{{ def.synonyms|length }}</td>
+                        <td>{{ def.pins|length }}</td>
+                        <td>{{ def.redirects|length }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="light">Counts above are rules from config. Rules added in the CP are on the <a href="{{ cpUrl('site-search/rules') }}">Rules</a> tab.</p>
+    {% endif %}
+{% endblock %}
