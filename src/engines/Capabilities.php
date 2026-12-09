@@ -14,5 +14,7 @@ final class Capabilities
         public readonly bool $semantic = true,
         /** Per-field weights from `ranking.weights`; without them, queryBy order decides. */
         public readonly bool $fieldWeights = true,
+        /** The `sort` option. */
+        public readonly bool $sort = true,
     ) {}
 }

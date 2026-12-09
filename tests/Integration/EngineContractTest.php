@@ -3,6 +3,7 @@
 use craft\elements\Entry;
 use reusser\search\engines\EngineInterface;
 use reusser\search\engines\meilisearch\MeilisearchEngine;
+use reusser\search\engines\opensearch\OpenSearchEngine;
 use reusser\search\engines\SearchRequest;
 use reusser\search\engines\typesense\TypesenseEngine;
 use reusser\search\models\IndexDefinition;
@@ -10,7 +11,7 @@ use reusser\search\services\Indexer;
 
 /**
  * The same behavior from every engine. Each runs only when its server is configured:
- *   TYPESENSE_TEST_API_KEY=xyz MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… vendor/bin/pest --testsuite=Integration
+ *   TYPESENSE_TEST_API_KEY=xyz MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… OPENSEARCH_TEST_URL=http://localhost:9200 vendor/bin/pest --testsuite=Integration
  */
 function contractEngine(string $handle): EngineInterface
 {
@@ -26,6 +27,15 @@ function contractEngine(string $handle): EngineInterface
             'protocol' => getenv('TYPESENSE_TEST_PROTOCOL') ?: 'http',
             'apiKey' => $key,
         ]);
+    }
+
+    if ($handle === 'opensearch') {
+        $url = getenv('OPENSEARCH_TEST_URL');
+        if (!$url) {
+            test()->markTestSkipped('OPENSEARCH_TEST_URL not set');
+        }
+
+        return OpenSearchEngine::create(['url' => $url, 'username' => (string) getenv('OPENSEARCH_TEST_USERNAME'), 'password' => (string) getenv('OPENSEARCH_TEST_PASSWORD')]);
     }
 
     $url = getenv('MEILISEARCH_TEST_URL');
@@ -69,7 +79,7 @@ afterEach(function () {
     }
 });
 
-dataset('engines', ['typesense', 'meilisearch']);
+dataset('engines', ['typesense', 'meilisearch', 'opensearch']);
 
 it('rebuilds, searches, syncs and deletes', function (string $handle) {
     $this->engine = contractEngine($handle);
@@ -132,6 +142,26 @@ it('scopes to a site and applies synonyms', function (string $handle) {
 
     expect(contractIds($res))->toBe([1])
         ->and($res['found'])->toBe(1);
+})->with('engines');
+
+it('pins and hides results for an exact query, per site', function (string $handle) {
+    $this->engine = contractEngine($handle);
+    if (!$this->engine->capabilities()->pins) {
+        $this->markTestSkipped("$handle has no pins");
+    }
+    $def = contractDef(['pins' => ['give' => ['pin' => [3], 'hide' => [2]]]]);
+    $indexer = new Indexer($this->engine, $this->prefix);
+    $docs = [];
+    foreach ([1, 2] as $site) {
+        $docs[] = ['id' => "1-$site", 'elementId' => 1, 'siteId' => $site, 'title' => 'Give today', 'year' => 2024];
+        $docs[] = ['id' => "2-$site", 'elementId' => 2, 'siteId' => $site, 'title' => 'Give online', 'year' => 2024];
+        $docs[] = ['id' => "3-$site", 'elementId' => 3, 'siteId' => $site, 'title' => 'Stewardship', 'year' => 2024];
+    }
+    $indexer->rebuild($def, $docs, rules: $def->rules([1, 2]));
+    $res = $this->engine->search($indexer->collectionName($def), new SearchRequest($def, 'Give', ['siteId' => 2]));
+
+    expect(contractIds($res))->toBe([3, 1])
+        ->and($res['found'])->toBe(2);
 })->with('engines');
 
 it('returns big pages whole', function (string $handle) {

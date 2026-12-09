@@ -5,6 +5,7 @@ namespace reusser\search\engines;
 use Closure;
 use InvalidArgumentException;
 use reusser\search\engines\meilisearch\MeilisearchEngine;
+use reusser\search\engines\opensearch\OpenSearchEngine;
 use reusser\search\engines\typesense\TypesenseEngine;
 use reusser\search\models\Settings;
 
@@ -21,6 +22,8 @@ final class Engines
         return [
             EngineInterface::TYPESENSE => fn (Settings $s) => TypesenseEngine::create($s->connection()),
             EngineInterface::MEILISEARCH => fn (Settings $s) => MeilisearchEngine::create($s->meilisearchConnection()),
+            EngineInterface::OPENSEARCH => fn (Settings $s) => OpenSearchEngine::create($s->clusterConnection('opensearch')),
+            EngineInterface::ELASTICSEARCH => fn (Settings $s) => OpenSearchEngine::create($s->clusterConnection('elasticsearch'), EngineInterface::ELASTICSEARCH),
         ];
     }
 

@@ -83,6 +83,21 @@ final class Ranking
     }
 
     /**
+     * Per-field weights in queryBy order: `ranking.weights`, or halving per field. Empty when unweighted.
+     *
+     * @param  array<string, mixed>|false  $ranking
+     * @return int[]
+     */
+    public static function weights(array|false $ranking, int $fields): array
+    {
+        if ($ranking === false) {
+            return [];
+        }
+
+        return array_map('intval', $ranking['weights'] ?? self::_defaultWeights($fields));
+    }
+
+    /**
      * @return int[]
      */
     private static function _defaultWeights(int $fields): array

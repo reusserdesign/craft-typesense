@@ -2,11 +2,11 @@
 
 namespace reusser\search\engines\meilisearch;
 
-use InvalidArgumentException;
 use reusser\search\engines\EngineInterface;
 use reusser\search\engines\SearchRequest;
 use reusser\search\models\IndexDefinition;
 use reusser\search\support\FacetedQuery;
+use reusser\search\support\FilterParts;
 use reusser\search\support\Paging;
 use reusser\search\support\Ranking;
 use reusser\search\support\Snippets;
@@ -17,8 +17,6 @@ use reusser\search\support\Snippets;
  */
 final class MeilisearchQuery
 {
-    private const OPERATORS = ['=', '!=', '>', '>=', '<', '<='];
-
     /** Pages bigger than this skip highlighting; snippets for them come from a `snippets` search. */
     private const HIGHLIGHT_MAX = 100;
 
@@ -33,41 +31,13 @@ final class MeilisearchQuery
      */
     public static function filter(array $filters): string
     {
-        $parts = [];
+        $parts = array_map(fn (array $p) => $p[1] === 'in'
+            ? sprintf('%s IN [%s]', $p[0], implode(', ', array_map(self::_value(...), $p[2])))
+            : sprintf('%s %s %s', $p[0], $p[1], self::_value($p[2])), FilterParts::parse($filters));
 
-        foreach ($filters as $field => $value) {
-            if ($value === null || $value === '' || $value === []) {
-                continue;
-            }
-
-            if ($field === 'raw') {
-                $parts[] = (string) $value;
-
-                continue;
-            }
-
-            if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_.]*$/', $field)) {
-                throw new InvalidArgumentException("Invalid filter field \"$field\".");
-            }
-
-            if (is_array($value) && array_is_list($value)) {
-                $parts[] = sprintf('%s IN [%s]', $field, implode(', ', array_map(self::_value(...), $value)));
-
-                continue;
-            }
-
-            if (is_array($value)) {
-                foreach ($value as $operator => $operand) {
-                    if (!in_array($operator, self::OPERATORS, true)) {
-                        throw new InvalidArgumentException("Invalid filter operator \"$operator\".");
-                    }
-                    $parts[] = sprintf('%s %s %s', $field, $operator, self::_value($operand));
-                }
-
-                continue;
-            }
-
-            $parts[] = sprintf('%s = %s', $field, self::_value($value));
+        $raw = FilterParts::raw($filters);
+        if ($raw !== null) {
+            $parts[] = $raw;
         }
 
         return implode(' AND ', $parts);
