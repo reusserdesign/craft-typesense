@@ -1,0 +1,75 @@
+{% extends 'site-search/_cp/_layout' %}
+{% import 'site-search/_cp/_macros' as m %}
+{% set title = 'Search terms' %}
+{% set selectedSubnavItem = 'terms' %}
+{% set views = {
+    all: { label: 'All searches', intro: 'What visitors searched for, most common first.' },
+    zero: { label: 'Found nothing', intro: 'Searches with no results. Add similar words so these find something, or promote a page.' },
+    unclicked: { label: 'Nobody clicked', intro: 'Searched at least twice, found results, but nobody clicked one. The right page is probably missing from the top; promote it.' },
+} %}
+
+{% block sidebar %}
+    <nav aria-label="Search term views">
+        <ul>
+            {% for key, v in views %}
+                <li><a href="{{ cpUrl('site-search/terms', { view: key, days: days }) }}"{{ key == termView ? ' class="sel"' }}>
+                    <span class="label">{{ v.label }}</span>
+                    <span class="badge">{{ counts[key] }}</span>
+                </a></li>
+            {% endfor %}
+        </ul>
+    </nav>
+{% endblock %}
+
+{% block actionButton %}
+    <form method="get" class="flex" style="gap: 8px; align-items: center;">
+        {{ hiddenInput('view', termView) }}
+        <label for="ss-days" class="light">Show</label>
+        <div class="select">
+            <select id="ss-days" name="days" onchange="this.form.submit()">
+                {% for range in ranges %}
+                    <option value="{{ range }}"{{ range == days ? ' selected' }}>Last {{ range }} days</option>
+                {% endfor %}
+            </select>
+        </div>
+    </form>
+{% endblock %}
+
+{% block content %}
+    {% if not enabled %}
+        <div class="ss-notice warning"><p>Search terms aren’t being recorded. A developer can turn on <code>analytics</code> in <code>config/site-search.php</code>.</p></div>
+    {% endif %}
+
+    {{ m.intro(views[termView].intro) }}
+
+    {% if rows is empty %}
+        {% if termView == 'all' %}
+            {{ m.empty('No searches yet', 'Nothing was searched in the last ' ~ days ~ ' days, or the search page isn’t recording searches yet.', null, null) }}
+        {% else %}
+            {{ m.empty('All clear', 'None in the last ' ~ days ~ ' days.', null, null) }}
+        {% endif %}
+    {% else %}
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th>Search term</th>
+                    <th>Times searched</th>
+                    <th>Results</th>
+                    {% if termView == 'all' %}<th title="Share of these searches where the visitor clicked a result.">Clicked</th>{% endif %}
+                    {% if canEditRules %}<th>Fix it</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <th>{{ row.query }}</th>
+                        <td>{{ row.searches }}</td>
+                        <td>{{ row.found|number_format }}</td>
+                        {% if termView == 'all' %}<td>{{ (row.ctr * 100)|round }}%</td>{% endif %}
+                        {% if canEditRules %}<td class="nowrap">{{ m.fixLinks(row) }}</td>{% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}
