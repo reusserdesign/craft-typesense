@@ -92,7 +92,7 @@ For a language field: use the editor's value first, then `Language::detectScript
 - **Snippets**: use `typesense.safeHighlight(id, field)`, never `highlight()|raw`. It escapes everything and lets through only bare `<mark>` tags. `striptags('<mark>')|raw` is an XSS hole.
 - **Filter pills** (content type, language): use `craft.siteSearch.facetedSearch()` with `craft.siteSearch.requestFilters()`. Each row's counts ignore that row's own filter, so every option stays visible, in one request. Use the `site-search/filters` partial, or the site's own markup. Give each row a visible label, and make the rows look different, or people can't tell which one they're clicking.
 - **Suggestions endpoint**: `craft.siteSearch.search('content', q, { perPage: 5 })`, keeping its existing HTML.
-- **Analytics**: include `site-search/track` on every results page (pass `page`), and put `data-search-click` with `craft.siteSearch.clickToken()` on result links. After a few weeks, check Utilities → Site Search → No results; each row links to a new synonym or pin.
+- **Analytics**: include `site-search/track` on every results page (pass `page`), and put `data-search-click` with `craft.siteSearch.clickToken()` on result links. Its position counts from 1 (`pageInfo.first + loop.index0`); position 0 is dropped, so `loop.index0` alone loses every top-result click. After a few weeks, check Utilities → Site Search → No results; each row links to a new synonym or pin.
 - **Listings**: only use Typesense when there are keywords: `.search(ids is null ? keywords : null).id(ids).fixedOrder(ids is not null)`. With no keywords, the plain Craft query is cheaper and keeps its own sort order.
 
 ## 6. Tests and checks
