@@ -28,6 +28,17 @@ and the old `typesense` plugin record is removed. Then, at your own pace:
 The old names keep working until 3.0 and log deprecation warnings where Craft can. `TYPESENSE_*` env vars are
 unchanged: they configure the Typesense engine.
 
+## Screenshots
+
+Taken from a demo Craft 5 site (fictional outdoor-gear journal, 33 entries) on Typesense 30.
+
+| | |
+|---|---|
+| ![Search with typo correction, section and year facets, and highlights](docs/screenshots/search-typo-correction.png) | ![Faceted search filtered to one section](docs/screenshots/search-facets.png) |
+| Misspelled search with the "Showing results for" notice, `typesense/filters` facets and `safeHighlight()` | Facet counts ignore their own filter, so other sections stay visible |
+| ![Search rules in the control panel](docs/screenshots/cp-rules.png) | ![Utilities → Typesense](docs/screenshots/cp-utility.png) |
+| Search rules: live top results for a query, synonyms, pins and redirects | Utilities → Typesense: drift counts, rebuild, and search analytics |
+
 ## Install
 
 ```bash
