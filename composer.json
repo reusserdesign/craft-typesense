@@ -1,6 +1,6 @@
 {
-  "name": "reusser/craft-typesense",
-  "description": "Index, sync and search Craft CMS elements with Typesense.",
+  "name": "reusser/craft-search",
+  "description": "Index, sync and search Craft CMS elements with Typesense or Meilisearch.",
   "type": "craft-plugin",
   "license": "MIT",
   "authors": [
@@ -15,19 +15,19 @@
   },
   "autoload": {
     "psr-4": {
-      "reusser\\typesense\\": "src/"
+      "reusser\\search\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "reusser\\typesense\\tests\\": "tests/"
+      "reusser\\search\\tests\\": "tests/"
     }
   },
   "extra": {
-    "handle": "typesense",
-    "name": "Typesense",
+    "handle": "site-search",
+    "name": "Site Search",
     "developer": "Reusser",
-    "class": "reusser\\typesense\\Plugin"
+    "class": "reusser\\search\\Plugin"
   },
   "config": {
     "allow-plugins": {
@@ -41,5 +41,8 @@
     "pestphp/pest": "^3.8",
     "phpstan/phpstan": "^2.1",
     "craftcms/phpstan": "dev-main"
+  },
+  "replace": {
+    "reusser/craft-typesense": "self.version"
   }
 }

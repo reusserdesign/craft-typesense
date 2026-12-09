@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * "Showing results for …" when Typesense's typo tolerance did the work. Reads the tokens the top hits matched

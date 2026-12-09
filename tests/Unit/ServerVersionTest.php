@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\ServerVersion;
+use reusser\search\support\ServerVersion;
 
 it('uses synonym and curation sets from Typesense 30', function (string $version, bool $sets) {
     expect(ServerVersion::usesSets($version))->toBe($sets);

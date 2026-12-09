@@ -1,15 +1,14 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use Closure;
-use reusser\typesense\engines\EngineInterface;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\support\Rules;
+use reusser\search\engines\EngineInterface;
+use reusser\search\models\IndexDefinition;
 use Throwable;
 
 /**
- * Writes documents to Typesense. Knows nothing about Craft elements, so it can be unit tested.
+ * Writes documents to the search engine. Knows nothing about Craft elements, so it can be unit tested.
  */
 class Indexer
 {
@@ -74,30 +73,20 @@ class Indexer
     {
         $alias = $this->collectionName($index);
         $collection = $alias . '_' . ($this->_suffix)();
-        $previous = $this->engine->getAlias($alias);
 
         try {
-            // Inside the try: a create that times out (loading an embedding model) can still leave the collection
-            $this->engine->createCollection($index->schema($collection));
+            // Inside the try: a create that times out (loading an embedding model) can still leave the index
+            $this->engine->createIndex($collection, $index);
             $count = $this->import($index, $documents, $collection);
             $this->syncRules($index, $rules, $collection);
         } catch (Throwable $e) {
-            // The old collection stays live; don't leave the half-built one behind
-            $this->engine->dropCollection($collection);
+            // The old index stays live; don't leave the half-built one behind
+            $this->engine->dropIndex($collection);
 
             throw $e;
         }
 
-        // A real collection named like the alias would shadow it.
-        if ($previous === null && $this->engine->collectionExists($alias)) {
-            $this->engine->dropCollection($alias);
-        }
-
-        $this->engine->upsertAlias($alias, $collection);
-
-        if ($previous !== null && $previous !== $collection) {
-            $this->engine->dropCollection($previous);
-        }
+        $this->engine->swap($alias, $collection);
 
         if ($afterSwap !== null) {
             $afterSwap();
@@ -107,27 +96,13 @@ class Indexer
     }
 
     /**
-     * Makes the collection's config rules (ids starting `cfg-`) match $rules. Rules added by hand are left alone.
+     * Makes the index's config rules (ids starting `cfg-`) match $rules. Rules added by hand are left alone.
      *
      * @param  array{synonyms?: array<string, array<string, mixed>>, overrides?: array<string, array<string, mixed>>}  $rules
      */
     public function syncRules(IndexDefinition $index, array $rules, ?string $collection = null): void
     {
-        $collection ??= $this->collectionName($index);
-
-        foreach (['synonyms', 'overrides'] as $type) {
-            $wanted = $rules[$type] ?? [];
-
-            foreach ($this->engine->rules($collection, $type) as $id) {
-                if (str_starts_with($id, Rules::PREFIX) && !isset($wanted[$id])) {
-                    $this->engine->deleteRule($collection, $type, $id);
-                }
-            }
-
-            foreach ($wanted as $id => $rule) {
-                $this->engine->upsertRule($collection, $type, $id, $rule);
-            }
-        }
+        $this->engine->syncRules($collection ?? $this->collectionName($index), $rules);
     }
 
     /**
@@ -155,19 +130,11 @@ class Indexer
     {
         $collection = $this->collectionName($index);
 
-        return $this->engine->collectionExists($collection) ? $this->engine->documentIds($collection) : [];
+        return $this->engine->indexExists($collection) ? $this->engine->documentIds($collection) : [];
     }
 
     public function flush(IndexDefinition $index): void
     {
-        $alias = $this->collectionName($index);
-        $collection = $this->engine->getAlias($alias);
-
-        if ($collection !== null) {
-            $this->engine->deleteAlias($alias);
-            $this->engine->dropCollection($collection);
-        }
-
-        $this->engine->dropCollection($alias);
+        $this->engine->flush($this->collectionName($index));
     }
 }

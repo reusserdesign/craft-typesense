@@ -1,7 +1,7 @@
 {#
  # Search analytics for Utilities → Typesense. Include once on every results page:
- #   {{ include('typesense/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
- # Logs the search on page 1, and clicks on any link with data-typesense-click (see craft.typesense.clickToken()).
+ #   {{ include('site-search/track', { index: 'content', query: keywords, result: results, page: pageInfo.currentPage }) }}
+ # Logs the search on page 1, and clicks on any link with data-search-click (or the older data-typesense-click) (see craft.siteSearch.clickToken()).
  # Runs in the browser, so it still counts when Blitz serves the page from cache.
  #}
 
@@ -16,14 +16,14 @@
                 navigator.sendBeacon(url, data);
             }
             {% if (page ?? 1) == 1 %}
-                send({{ actionUrl('typesense/searches/track')|json_encode|raw }}, {{ craft.typesense.trackToken(index, query, result.total)|json_encode|raw }});
+                send({{ actionUrl('site-search/searches/track')|json_encode|raw }}, {{ craft.siteSearch.trackToken(index, query, result.total)|json_encode|raw }});
             {% endif %}
-            if (window.typesenseClicks) return;
-            window.typesenseClicks = true;
+            if (window.siteSearchClicks) return;
+            window.siteSearchClicks = true;
             function onClick(event) {
-                var link = event.target.closest && event.target.closest('[data-typesense-click]');
+                var link = event.target.closest && event.target.closest('[data-search-click],[data-typesense-click]');
                 if (link && (event.type === 'click' || event.button === 1)) {
-                    send({{ actionUrl('typesense/searches/click')|json_encode|raw }}, link.getAttribute('data-typesense-click'));
+                    send({{ actionUrl('site-search/searches/click')|json_encode|raw }}, link.getAttribute('data-search-click') || link.getAttribute('data-typesense-click'));
                 }
             }
             document.addEventListener('click', onClick);

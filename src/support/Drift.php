@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Difference between the documents Craft says belong in an index and the ones Typesense has.

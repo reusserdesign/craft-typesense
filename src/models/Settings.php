@@ -1,15 +1,22 @@
 <?php
 
-namespace reusser\typesense\models;
+namespace reusser\search\models;
 
 use craft\base\Model;
 use craft\helpers\App;
 
 /**
- * Configured through config/typesense.php. Index definitions hold closures, so there is no CP settings form.
+ * Configured through config/site-search.php. Index definitions hold closures, so there is no CP settings form.
  */
 class Settings extends Model
 {
+    /** Search engine handle: `typesense` (default), `meilisearch`, or one added by Plugin::EVENT_REGISTER_ENGINES. */
+    public string $engine = '$SEARCH_ENGINE';
+
+    public string $meilisearchUrl = '$MEILISEARCH_URL';
+
+    public string $meilisearchApiKey = '$MEILISEARCH_API_KEY';
+
     public string $host = '$TYPESENSE_HOST';
 
     public string $port = '$TYPESENSE_PORT';
@@ -33,7 +40,7 @@ class Settings extends Model
     /** Turn off automatic sync on element save/delete, e.g. during big imports. */
     public bool $sync = true;
 
-    /** Log searches sent by the typesense/track partial. */
+    /** Log searches sent by the site-search/track partial. */
     public bool $analytics = true;
 
     /** Days to keep logged searches; garbage collection deletes older ones. */
@@ -52,6 +59,28 @@ class Settings extends Model
             'port' => (string) App::parseEnv($this->port) ?: '8108',
             'protocol' => (string) App::parseEnv($this->protocol) ?: 'http',
             'apiKey' => (string) App::parseEnv($this->apiKey),
+            'timeout' => $this->timeout,
+            'writeTimeout' => $this->writeTimeout,
+        ];
+    }
+
+    public function engineHandle(): string
+    {
+        $engine = App::parseEnv($this->engine);
+
+        return is_string($engine) && $engine !== '' && !str_starts_with($engine, '$') ? strtolower($engine) : 'typesense';
+    }
+
+    /**
+     * @return array{url: string, apiKey: string, timeout: int, writeTimeout: int}
+     */
+    public function meilisearchConnection(): array
+    {
+        $key = (string) App::parseEnv($this->meilisearchApiKey);
+
+        return [
+            'url' => (string) App::parseEnv($this->meilisearchUrl) ?: 'http://localhost:7700',
+            'apiKey' => str_starts_with($key, '$') ? '' : $key,
             'timeout' => $this->timeout,
             'writeTimeout' => $this->writeTimeout,
         ];

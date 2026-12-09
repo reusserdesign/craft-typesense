@@ -1,8 +1,8 @@
 <?php
 
 use craft\elements\Entry;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\support\FacetedQuery;
+use reusser\search\models\IndexDefinition;
+use reusser\search\support\FacetedQuery;
 
 function facetDef(): IndexDefinition
 {

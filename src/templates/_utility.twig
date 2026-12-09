@@ -1,11 +1,12 @@
 {% if error %}
     <div class="readable">
-        <p class="error">Can’t reach Typesense: {{ error }}</p>
-        <p>Check <code>TYPESENSE_*</code> in <code>.env</code>.</p>
+        <p class="error">Can’t reach the search engine ({{ engine }}): {{ error }}</p>
+        <p>Check the connection settings in <code>.env</code>.</p>
     </div>
 {% elseif rows is empty %}
-    <p>No indexes configured. Add them to <code>config/typesense.php</code>.</p>
+    <p>No indexes configured. Add them to <code>config/site-search.php</code>.</p>
 {% else %}
+    <p class="light">Engine: {{ engine }}</p>
     <table class="data fullwidth">
         <thead>
             <tr>
@@ -32,14 +33,14 @@
                         {% if drifted %}
                             <form method="post" style="display: inline;">
                                 {{ csrfInput() }}
-                                {{ actionInput('typesense/indexes/repair') }}
+                                {{ actionInput('site-search/indexes/repair') }}
                                 {{ hiddenInput('handle', row.handle) }}
                                 <button type="submit" class="btn small">Repair</button>
                             </form>
                         {% endif %}
                         <form method="post" style="display: inline;">
                             {{ csrfInput() }}
-                            {{ actionInput('typesense/indexes/rebuild') }}
+                            {{ actionInput('site-search/indexes/rebuild') }}
                             {{ hiddenInput('handle', row.handle) }}
                             <button type="submit" class="btn small">Rebuild</button>
                         </form>
@@ -55,10 +56,10 @@
     <hr>
     <h2>Searches, last 30 days</h2>
     {% if topSearches is empty %}
-        <p class="light">Nothing logged yet. Add <code>{{ "{{ include('typesense/track', {...}) }}" }}</code> to the search results template.</p>
+        <p class="light">Nothing logged yet. Add <code>{{ "{{ include('site-search/track', {...}) }}" }}</code> to the search results template.</p>
     {% else %}
         <h3>Most searched</h3>
-        <p class="light">Clicked: share of searches followed by a click on a result. Position: where the clicked result was, on average. Needs <code>data-typesense-click</code> on result links.</p>
+        <p class="light">Clicked: share of searches followed by a click on a result. Position: where the clicked result was, on average. Needs <code>data-search-click</code> on result links.</p>
         <table class="data fullwidth">
             <thead><tr><th>Query</th><th>Searches</th><th>Results</th><th>Clicked</th><th>Position</th></tr></thead>
             <tbody>
@@ -90,9 +91,9 @@
                                         <td>{{ row.query }}</td><td>{{ row.searches }}</td><td>{{ row.found }}</td>
                                         {% if canEditRules %}
                                             <td class="thin nowrap">
-                                                <a href="{{ cpUrl("typesense/#{row.indexHandle}", { q: row.query }) }}">Test</a> ·
-                                                <a href="{{ cpUrl("typesense/#{row.indexHandle}/synonym/new", { query: row.query }) }}">Synonym</a> ·
-                                                <a href="{{ cpUrl("typesense/#{row.indexHandle}/pin/new", { query: row.query }) }}">Pin</a>
+                                                <a href="{{ cpUrl("site-search/#{row.indexHandle}", { q: row.query }) }}">Test</a> ·
+                                                <a href="{{ cpUrl("site-search/#{row.indexHandle}/synonym/new", { query: row.query }) }}">Synonym</a> ·
+                                                <a href="{{ cpUrl("site-search/#{row.indexHandle}/pin/new", { query: row.query }) }}">Pin</a>
                                             </td>
                                         {% endif %}
                                     </tr>

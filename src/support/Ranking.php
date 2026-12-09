@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Turns an index's `ranking` config into Typesense search params.

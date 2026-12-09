@@ -1,23 +1,23 @@
 <?php
 
-namespace reusser\typesense\utilities;
+namespace reusser\search\utilities;
 
 use Craft;
 use craft\base\Utility;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\ClickStats;
+use reusser\search\Plugin;
+use reusser\search\support\ClickStats;
 use Throwable;
 
-class TypesenseUtility extends Utility
+class SearchUtility extends Utility
 {
     public static function displayName(): string
     {
-        return 'Typesense';
+        return 'Site Search';
     }
 
     public static function id(): string
     {
-        return 'typesense';
+        return 'site-search';
     }
 
     public static function icon(): ?string
@@ -30,6 +30,7 @@ class TypesenseUtility extends Utility
         $plugin = Plugin::getInstance();
         $rows = [];
         $error = null;
+        $engineLabel = $plugin->getSettings()->engineHandle();
         $withClicks = $plugin->analytics->withClicks();
         $topSearches = array_slice($withClicks, 0, 25);
         $unclicked = array_slice(ClickStats::unclicked($withClicks), 0, 25);
@@ -37,11 +38,12 @@ class TypesenseUtility extends Utility
 
         try {
             $engine = $plugin->indexer->engine();
-            $counts = array_column($engine->listCollections(), 'num_documents', 'name');
+            $engineLabel = trim($engine->handle() . ' ' . ($engine->version() ?? ''));
+            $counts = $engine->documentCounts();
 
             foreach ($plugin->indexes->all() as $def) {
                 $alias = $plugin->indexer->collectionName($def);
-                $collection = $engine->getAlias($alias);
+                $collection = $engine->resolve($alias);
                 $drift = $collection ? $plugin->sync->drift($def) : null;
                 $rows[] = [
                     'handle' => $def->handle,
@@ -58,9 +60,10 @@ class TypesenseUtility extends Utility
             $error = $e->getMessage();
         }
 
-        return Craft::$app->getView()->renderTemplate('typesense/_utility', [
+        return Craft::$app->getView()->renderTemplate('site-search/_utility', [
             'rows' => $rows,
             'error' => $error,
+            'engine' => $engineLabel,
             'topSearches' => $topSearches,
             'zeroSearches' => $zeroSearches,
             'unclicked' => $unclicked,

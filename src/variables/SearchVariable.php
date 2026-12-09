@@ -1,22 +1,22 @@
 <?php
 
-namespace reusser\typesense\variables;
+namespace reusser\search\variables;
 
 use Craft;
-use reusser\typesense\models\SearchResult;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\Correction;
-use reusser\typesense\support\PopularSearches;
-use reusser\typesense\support\QueryLog;
-use reusser\typesense\support\RuleRows;
+use reusser\search\models\SearchResult;
+use reusser\search\Plugin;
+use reusser\search\support\Correction;
+use reusser\search\support\PopularSearches;
+use reusser\search\support\QueryLog;
+use reusser\search\support\RuleRows;
 
 /**
- * craft.typesense
+ * craft.siteSearch
  */
-class TypesenseVariable
+class SearchVariable
 {
     /**
-     * {% set results = craft.typesense.search('content', keywords, {perPage: 20, page: craft.app.request.pageNum}) %}
+     * {% set results = craft.siteSearch.search('content', keywords, {perPage: 20, page: craft.app.request.pageNum}) %}
      *
      * @param  array<string, mixed>  $options
      */
@@ -28,8 +28,8 @@ class TypesenseVariable
     /**
      * Search with facet counts that ignore each facet's own filter, for filter pills/checkboxes.
      *
-     * {% set filters = craft.typesense.requestFilters('content', { section: 'section', lang: 'language' }) %}
-     * {% set results = craft.typesense.facetedSearch('content', keywords, { facets: ['section', 'language'], filters: filters }) %}
+     * {% set filters = craft.siteSearch.requestFilters('content', { section: 'section', lang: 'language' }) %}
+     * {% set results = craft.siteSearch.facetedSearch('content', keywords, { facets: ['section', 'language'], filters: filters }) %}
      *
      * @param  array<string, mixed>  $options
      */
@@ -52,7 +52,7 @@ class TypesenseVariable
     /**
      * Where to send an exact search instead of showing results, from redirect rules in config and the CP.
      *
-     * {% set redirect = craft.typesense.redirectFor('content', keywords) %}
+     * {% set redirect = craft.siteSearch.redirectFor('content', keywords) %}
      * {% if redirect %}{% redirect redirect %}{% endif %}
      */
     public function redirectFor(string $index, ?string $query): ?string
@@ -77,7 +77,7 @@ class TypesenseVariable
     }
 
     /**
-     * Signed token for the typesense/track beacon.
+     * Signed token for the site-search/track beacon.
      */
     public function trackToken(string $index, ?string $query, int $found): string
     {
@@ -85,8 +85,8 @@ class TypesenseVariable
     }
 
     /**
-     * Signed token for a result link: `data-typesense-click="{{ craft.typesense.clickToken('content', keywords, entry.id, position) }}"`.
-     * The typesense/track partial sends it when the link is clicked. Position starts at 1.
+     * Signed token for a result link: `data-search-click="{{ craft.siteSearch.clickToken('content', keywords, entry.id, position) }}"`.
+     * The site-search/track partial sends it when the link is clicked. Position starts at 1.
      */
     public function clickToken(string $index, ?string $query, int $elementId, int $position): string
     {
@@ -111,7 +111,7 @@ class TypesenseVariable
 
         // Usually rendered on every page (a search modal), so cache for an hour
         $queries = Craft::$app->getCache()->getOrSet(
-            "typesense.popular.$index.$siteId.$days.$limit",
+            "siteSearch.popular.$index.$siteId.$days.$limit",
             fn () => $this->_vetted($index, $siteId, PopularSearches::candidates(
                 $plugin->analytics->top($days, 50, indexHandle: $index, siteId: $siteId),
             ), $limit),

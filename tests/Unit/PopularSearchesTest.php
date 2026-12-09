@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\PopularSearches;
+use reusser\search\support\PopularSearches;
 
 function popularRow(string $query, int $searches = 10, int $found = 5, int $days = 5): array
 {

@@ -1,7 +1,7 @@
 <?php
 
 use craft\elements\Entry;
-use reusser\typesense\models\IndexDefinition;
+use reusser\search\models\IndexDefinition;
 
 function validConfig(array $overrides = []): array
 {

@@ -4,9 +4,9 @@
 
 {% block actionButton %}
     <div class="flex">
-        <a class="btn" href="{{ cpUrl("typesense/#{def.handle}/synonym/new") }}">New synonym</a>
-        <a class="btn" href="{{ cpUrl("typesense/#{def.handle}/redirect/new") }}">New redirect</a>
-        <a class="btn submit add icon" href="{{ cpUrl("typesense/#{def.handle}/pin/new") }}">New pin</a>
+        <a class="btn" href="{{ cpUrl("site-search/#{def.handle}/synonym/new") }}">New synonym</a>
+        <a class="btn" href="{{ cpUrl("site-search/#{def.handle}/redirect/new") }}">New redirect</a>
+        <a class="btn submit add icon" href="{{ cpUrl("site-search/#{def.handle}/pin/new") }}">New pin</a>
     </div>
 {% endblock %}
 
@@ -14,7 +14,7 @@
     {% if indexes|length > 1 %}
         <nav class="flex" style="margin-bottom: 24px;">
             {% for handle, index in indexes %}
-                <a class="btn{{ handle == def.handle ? ' active' }}" href="{{ cpUrl("typesense/#{handle}") }}">{{ handle }}</a>
+                <a class="btn{{ handle == def.handle ? ' active' }}" href="{{ cpUrl("site-search/#{handle}") }}">{{ handle }}</a>
             {% endfor %}
         </nav>
     {% endif %}
@@ -30,7 +30,7 @@
         <div class="pane" style="margin-bottom: 24px;">
             <p>
                 <strong>{{ test.result.total|number_format }}</strong> results on {{ test.site.name }}.
-                {% if test.result.error %}<span class="error">Typesense error: {{ test.result.error }}</span>{% endif %}
+                {% if test.result.error %}<span class="error">Search error: {{ test.result.error }}</span>{% endif %}
                 {% for group in test.matched.synonyms %}
                     <br>Synonyms used: {{ group|join(', ') }}
                 {% endfor %}
@@ -54,7 +54,7 @@
                 </table>
             {% endif %}
             {% if not pin %}
-                <p><a href="{{ cpUrl("typesense/#{def.handle}/pin/new", { query: query }) }}">Pin results for “{{ query }}”</a></p>
+                <p><a href="{{ cpUrl("site-search/#{def.handle}/pin/new", { query: query }) }}">Pin results for “{{ query }}”</a></p>
             {% endif %}
         </div>
     {% endif %}
@@ -69,7 +69,7 @@
             <tbody>
                 {% for row in synonyms %}
                     <tr>
-                        <th><a href="{{ cpUrl("typesense/#{def.handle}/synonym/#{row.id}") }}">{{ row.query ? row.query ~ ' → ' }}{{ row.words|join(', ') }}</a></th>
+                        <th><a href="{{ cpUrl("site-search/#{def.handle}/synonym/#{row.id}") }}">{{ row.query ? row.query ~ ' → ' }}{{ row.words|join(', ') }}</a></th>
                         <td>{{ row.query ? 'One-way' : 'All ways' }}</td>
                         <td class="thin">{{ _self.delete(row.id) }}</td>
                     </tr>
@@ -88,6 +88,9 @@
     <hr>
     <h2>Pins</h2>
     <p class="light">For an exact search, show chosen entries first, in order, or hide entries from the results.</p>
+    {% if not (pinsSupported ?? true) %}
+        <p class="warning">The current search engine doesn’t support pins. They’re saved but have no effect.</p>
+    {% endif %}
     {% if pins is empty and configPins is empty %}
         <p>No pins yet.</p>
     {% else %}
@@ -96,7 +99,7 @@
             <tbody>
                 {% for row in pins %}
                     <tr>
-                        <th><a href="{{ cpUrl("typesense/#{def.handle}/pin/#{row.id}") }}">{{ row.query }}</a></th>
+                        <th><a href="{{ cpUrl("site-search/#{def.handle}/pin/#{row.id}") }}">{{ row.query }}</a></th>
                         <td>{{ row.pinIds|length }}</td>
                         <td>{{ row.hideIds|length }}</td>
                         <td class="thin">{{ _self.delete(row.id) }}</td>
@@ -125,7 +128,7 @@
             <tbody>
                 {% for row in redirects %}
                     <tr>
-                        <th><a href="{{ cpUrl("typesense/#{def.handle}/redirect/#{row.id}") }}">{{ row.query }}</a></th>
+                        <th><a href="{{ cpUrl("site-search/#{def.handle}/redirect/#{row.id}") }}">{{ row.query }}</a></th>
                         <td><code>{{ row.words|first }}</code></td>
                         <td class="thin">{{ _self.delete(row.id) }}</td>
                     </tr>
@@ -141,13 +144,13 @@
         </table>
     {% endif %}
 
-    <p class="light" style="margin-top: 24px;">Changes apply to search right away. Utilities → Typesense lists searches that found nothing.</p>
+    <p class="light" style="margin-top: 24px;">Changes apply to search right away. Utilities → Site Search lists searches that found nothing.</p>
 {% endblock %}
 
 {% macro delete(id) %}
     <form method="post" onsubmit="return confirm('Delete this rule?')">
         {{ csrfInput() }}
-        {{ actionInput('typesense/rules/delete') }}
+        {{ actionInput('site-search/rules/delete') }}
         {{ hiddenInput('id', id) }}
         <button type="submit" class="delete icon" title="Delete" aria-label="Delete"></button>
     </form>

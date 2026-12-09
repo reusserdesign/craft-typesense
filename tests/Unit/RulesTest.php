@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Rules;
+use reusser\search\support\Rules;
 
 it('builds multi-way and one-way synonyms with stable ids', function () {
     $rules = Rules::synonyms([
@@ -47,4 +47,8 @@ it('pins element ids on every site in order and hides others', function () {
 
 it('keeps distinct ids for queries that slug the same', function () {
     expect(Rules::overrides(['give!' => [1], 'give?' => [2]], [1]))->toHaveCount(2);
+});
+
+it('lists config rules config no longer wants, leaving hand-made ones', function () {
+    expect(Rules::stale(['cfg-a', 'cfg-b', 'manual'], ['cfg-a' => []]))->toBe(['cfg-b']);
 });

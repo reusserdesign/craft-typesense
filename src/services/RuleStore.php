@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\services;
+namespace reusser\search\services;
 
 use Craft;
 use craft\base\Component;
@@ -9,8 +9,8 @@ use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use DateTime;
-use reusser\typesense\migrations\Install;
-use reusser\typesense\support\RuleRows;
+use reusser\search\migrations\Install;
+use reusser\search\support\RuleRows;
 
 /**
  * Synonyms and pins editors manage in the CP, stored per index.

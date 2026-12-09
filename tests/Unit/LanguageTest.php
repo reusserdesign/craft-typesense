@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Language;
+use reusser\search\support\Language;
 
 it('detects language from dominant script', function (string $text, ?string $expected) {
     expect(Language::detectScript($text))->toBe($expected);

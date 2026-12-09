@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 /**
  * Where a go-live/expiry sweep starts looking: just before the last run, or an hour back the first time.

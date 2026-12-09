@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\models\SearchResult;
+use reusser\search\models\SearchResult;
 
 function response(): array
 {

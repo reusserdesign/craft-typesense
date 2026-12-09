@@ -1,14 +1,32 @@
-# Typesense for Craft CMS
+# Site Search for Craft CMS
 
-Index Craft elements into [Typesense](https://typesense.org), keep them in sync on save, and search them from Twig.
-Config-driven: each site declares its indexes in `config/typesense.php`.
+Index Craft elements into [Typesense](https://typesense.org) or [Meilisearch](https://www.meilisearch.com), keep them in sync on save, and search them from Twig.
+Config-driven: each site declares its indexes in `config/site-search.php`.
 
 - Zero-downtime rebuilds (new collection → alias swap → old collection dropped)
 - Sync on save / delete / restore / URI change; bulk ops (resave, Feed Me, bulk actions) collapse into one job
 - Drafts, revisions and propagating saves are ignored; elements that stop matching the criteria (disabled, expired, moved section) are removed
-- `craft.typesense.search()` returns hydrated elements in relevance order, ids, highlights, facets and paging
+- `craft.siteSearch.search()` returns hydrated elements in relevance order, ids, highlights, facets and paging
 - Search failures are logged and return an empty result with `error` set, so templates can fall back to Craft search
-- CP utility (Utilities → Typesense) with document counts and rebuild buttons
+- CP utility (Utilities → Site Search) with document counts and rebuild buttons
+
+## Upgrading from craft-typesense
+
+```bash
+composer remove reusser/craft-typesense && composer require reusser/craft-search
+php craft plugin/install site-search
+```
+
+Installing takes over the old install: logged searches, clicks and CP rules carry over (tables are renamed),
+and the old `typesense` plugin record is removed. Then, at your own pace:
+
+- Rename `config/typesense.php` to `config/site-search.php`
+- `craft.typesense` → `craft.siteSearch`, `include('typesense/…')` → `include('site-search/…')`
+- `data-typesense-click` → `data-search-click`
+- `php craft typesense/index/…` → `php craft site-search/index/…` (update deploy scripts and cron)
+
+The old names keep working until 3.0 and log deprecation warnings where Craft can. `TYPESENSE_*` env vars are
+unchanged: they configure the Typesense engine.
 
 ## Install
 
@@ -16,8 +34,8 @@ Config-driven: each site declares its indexes in `config/typesense.php`.
 # Local Typesense via Butler
 butler install typesense
 
-composer require reusser/craft-typesense
-php craft plugin/install typesense
+composer require reusser/craft-search
+php craft plugin/install site-search
 ```
 
 `.env`:
@@ -32,12 +50,12 @@ TYPESENSE_INDEX_PREFIX="local_"  # different per environment if they share a clu
 
 ## Configure
 
-`config/typesense.php`:
+`config/site-search.php`:
 
 ```php
 use craft\elements\Entry;
 use craft\helpers\App;
-use reusser\typesense\support\ElementText;
+use reusser\search\support\ElementText;
 
 return [
     'apiKey' => App::env('TYPESENSE_API_KEY'),
@@ -74,6 +92,48 @@ return [
 ```
 
 After changing a schema or transformer, rebuild.
+
+## Engines
+
+Typesense is the default. Meilisearch is built in too; switch with one env var and rebuild:
+
+```dotenv
+SEARCH_ENGINE="meilisearch"
+MEILISEARCH_URL="http://localhost:7700"
+MEILISEARCH_API_KEY=""      # master or admin key
+```
+
+```bash
+php craft site-search/index/rebuild
+```
+
+Index config, filters, facets, sort and the Twig API are the same on both. Differences on Meilisearch:
+
+- **Pins** aren't supported. They stay saved and the rules page says they have no effect.
+- **Field weights** (`ranking.weights`) are ignored; `queryBy` order ranks fields instead.
+- **Synonyms** replace the index's whole synonym map, including any added outside the plugin.
+- **`semantic`**, **`ranking.preferLanguage`** and Typesense `searchParams` don't apply.
+- **Aliases** don't exist: the alias name is a real index, and a rebuild swaps the new index's contents into it.
+- Pages over 100 results skip highlights unless you pass `snippets`.
+
+`params` and `filters.raw` go straight to the engine. Flat `params` are Typesense params; key them by engine
+for others: `params: {num_typos: 0, meilisearch: {matchingStrategy: 'all'}}`.
+
+### Adding an engine
+
+Implement `reusser\search\engines\EngineInterface` and register it:
+
+```php
+use reusser\search\events\RegisterEnginesEvent;
+use reusser\search\Plugin;
+use yii\base\Event;
+
+Event::on(Plugin::class, Plugin::EVENT_REGISTER_ENGINES, function (RegisterEnginesEvent $event) {
+    $event->engines['algolia'] = fn ($settings) => new AlgoliaEngine(/* ... */);
+});
+```
+
+`tests/Integration/EngineContractTest.php` is the behavior every engine must match; add yours to its dataset.
 
 ## Ranking
 
@@ -124,7 +184,7 @@ Some searches have one obvious answer. Send them straight there instead of to a 
 Editors can add them in the CP too (a CP redirect replaces a config one for the same query). They don't touch Typesense; the template asks for them before searching:
 
 ```twig
-{% set redirect = craft.typesense.redirectFor('content', keywords) %}
+{% set redirect = craft.siteSearch.redirectFor('content', keywords) %}
 {% if redirect %}{% redirect redirect %}{% endif %}
 ```
 
@@ -132,10 +192,10 @@ Only redirect queries that can't mean anything else. "Give" probably means the g
 
 ### "Showing results for …"
 
-Typesense fixes typos on its own, so a misspelled search usually still finds things. `craft.typesense.correction(results, keywords)` returns the query spelled the way the top hits matched it ("lectonary" → "lectionary"), or null when every word matched as typed. Show it so people know what happened:
+Typesense fixes typos on its own, so a misspelled search usually still finds things. `craft.siteSearch.correction(results, keywords)` returns the query spelled the way the top hits matched it ("lectonary" → "lectionary"), or null when every word matched as typed. Show it so people know what happened:
 
 ```twig
-{% set corrected = craft.typesense.correction(results, keywords) %}
+{% set corrected = craft.siteSearch.correction(results, keywords) %}
 {% if corrected %}<p>Showing results for <strong>{{ corrected }}</strong>.</p>{% endif %}
 ```
 
@@ -143,7 +203,7 @@ It reads the hits' highlights, so it needs the query fields highlighted (the def
 
 ### Editing in the control panel
 
-Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Typesense links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
+Editors can manage synonyms and pins under **Search rules** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission. Each save pushes the rules to Typesense right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "No results" list in Utilities → Site Search links straight to a new synonym or pin for each query. The search box at the top of the page shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
 
 Works with Typesense 29 and 30. On 29 rules are per-collection synonyms and overrides. On 30, where those were replaced, each collection gets its own synonym set and curation set (`<collection>_synonyms`, `<collection>_curations`), created and dropped with it. After upgrading a server to 30, run `typesense/index/rules` (or a rebuild) to recreate the plugin's rules in sets; collections built earlier get their sets linked automatically.
 
@@ -167,37 +227,37 @@ Needs a rebuild. Costs measured on umc1125 (4,068 entries, local Mac): resident 
 Include the beacon on every results page, and give result links a click token:
 
 ```twig
-{{ include('typesense/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
+{{ include('site-search/track', { index: 'content', query: keywords, result: typesense, page: pageInfo.currentPage }) }}
 
 {% for result in pageEntries %}
-    <a href="{{ result.url }}" data-typesense-click="{{ craft.typesense.clickToken('content', keywords, result.id, pageInfo.first + loop.index0) }}">…</a>
+    <a href="{{ result.url }}" data-search-click="{{ craft.siteSearch.clickToken('content', keywords, result.id, pageInfo.first + loop.index0) }}">…</a>
 {% endfor %}
 ```
 
-The search is logged on page 1 only; clicks on any page. It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Typesense lists, over 30 days: the most searched queries with their click-through rate and average clicked position; searches with no results; and searches that found results nobody clicked, which usually means the results are wrong. Each row links to the search tester and to a new synonym or pin. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Click tokens are signed per link, so a click can only be logged for an entry that search really returned, at its position. Someone can still replay a token to inflate a real query's numbers, so treat them as a guide.
+The search is logged on page 1 only; clicks on any page. It posts the query and result count from the browser, so pages Blitz serves from cache still count. Utilities → Site Search lists, over 30 days: the most searched queries with their click-through rate and average clicked position; searches with no results; and searches that found results nobody clicked, which usually means the results are wrong. Each row links to the search tester and to a new synonym or pin. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Click tokens are signed per link, so a click can only be logged for an entry that search really returned, at its position. Someone can still replay a token to inflate a real query's numbers, so treat them as a guide.
 
-For "Try searching for" links, `craft.typesense.popularSearches('content', 4, ['Fallback', 'Terms'])` returns the current site's most searched queries over 30 days, topped up from the fallback list. They show to every visitor, so only vetted ones: searched on at least 3 different days (a burst of replayed beacons doesn't count), found something, 3–40 characters, nothing that looks like an email, link, domain or phone number, and every word appears in an indexed title. Cached for an hour.
+For "Try searching for" links, `craft.siteSearch.popularSearches('content', 4, ['Fallback', 'Terms'])` returns the current site's most searched queries over 30 days, topped up from the fallback list. They show to every visitor, so only vetted ones: searched on at least 3 different days (a burst of replayed beacons doesn't count), found something, 3–40 characters, nothing that looks like an email, link, domain or phone number, and every word appears in an indexed title. Cached for an hour.
 
 ## Console
 
 ```bash
-php craft typesense/index/list
-php craft typesense/index/rebuild [--index=content] [--queue]
-php craft typesense/index/import  [--index=content]   # upsert into the live collection, no swap
-php craft typesense/index/flush   [--index=content]
-php craft typesense/index/rules   [--index=content]   # push synonyms and pins without a rebuild
-php craft typesense/index/sweep                       # re-sync entries that went live or expired since the last run
-php craft typesense/index/check   [--index=content] [--repair]  # compare each index with Craft; exits 1 on drift
+php craft site-search/index/list
+php craft site-search/index/rebuild [--index=content] [--queue]
+php craft site-search/index/import  [--index=content]   # upsert into the live collection, no swap
+php craft site-search/index/flush   [--index=content]
+php craft site-search/index/rules   [--index=content]   # push synonyms and pins without a rebuild
+php craft site-search/index/sweep                       # re-sync entries that went live or expired since the last run
+php craft site-search/index/check   [--index=content] [--repair]  # compare each index with Craft; exits 1 on drift
 ```
 
 No save event fires when an entry goes live on a future post date or reaches its expiry date. Schedule `sweep` every 15 minutes in production to catch those; it only touches entries whose dates passed since its last run (an hour back on the first run). A weekly `rebuild --queue` is still a good safety net.
 
-`check` compares the document ids Craft says belong in each index with the ones Typesense has. **Missing** documents should be there but aren't; **stale** ones are still searchable but no longer belong (deleted, disabled, moved). Missing also counts elements your transformer leaves out by returning `false`. `--repair` re-syncs just the drifted elements and exits 1 only if stale documents remain, so `check --repair` works as a daily cron that alerts on failure. Utilities → Typesense shows the same counts with a Repair button.
+`check` compares the document ids Craft says belong in each index with the ones Typesense has. **Missing** documents should be there but aren't; **stale** ones are still searchable but no longer belong (deleted, disabled, moved). Missing also counts elements your transformer leaves out by returning `false`. `--repair` re-syncs just the drifted elements and exits 1 only if stale documents remain, so `check --repair` works as a daily cron that alerts on failure. Utilities → Site Search shows the same counts with a Repair button.
 
 ## Twig
 
 ```twig
-{% set results = craft.typesense.search('content', keywords, {
+{% set results = craft.siteSearch.search('content', keywords, {
     page: craft.app.request.pageNum,
     perPage: 20,
     filters: { section: 'news', year: 2024, categories: ['youth', 'faith'], postDate: { '>=': 1700000000 } },
@@ -222,7 +282,7 @@ No save event fires when an entry goes live on a future post date or reaches its
 To keep `{% paginate %}`, eager loading and existing cards, pass Typesense's ranked ids into a Craft query:
 
 ```twig
-{% set ts = craft.typesense.search('content', keywords, { perPage: 1000, filters: { section: 'news', year: year } }) %}
+{% set ts = craft.siteSearch.search('content', keywords, { perPage: 1000, filters: { section: 'news', year: year } }) %}
 {% set query = craft.entries.id(ts.ids ?: [0]).fixedOrder() %}
 {% if ts.error %}{% set query = craft.entries.section('news').search(keywords) %}{% endif %}
 ```
@@ -234,27 +294,28 @@ If the page shows snippets, add `snippets: { page: craft.app.request.pageNum, pe
 `facetedSearch()` takes the same options as `search()`. Each facet's counts ignore that facet's own filter but keep the others, so every option stays visible after one is picked. It runs as one multi-search request.
 
 ```twig
-{% set filters = craft.typesense.requestFilters('content', { section: 'section', lang: 'language' }) %}
-{% set results = craft.typesense.facetedSearch('content', keywords, {
+{% set filters = craft.siteSearch.requestFilters('content', { section: 'section', lang: 'language' }) %}
+{% set results = craft.siteSearch.facetedSearch('content', keywords, {
     facets: ['section', 'language'],
     filters: filters,
 }) %}
 
-{{ include('typesense/filters', {
+{{ include('site-search/filters', {
     result: results, field: 'section', label: 'Type', allLabel: 'All types',
     labels: { pages: 'Page' }, anchor: 'search-results',
 }) }}
-{{ include('typesense/filters', { result: results, field: 'language', param: 'lang', label: 'Language' }) }}
+{{ include('site-search/filters', { result: results, field: 'language', param: 'lang', label: 'Language' }) }}
 ```
 
 - `requestFilters(index, map)` reads query params as `param => field`, or takes a list of params named like their fields. It only accepts the index's `facet` fields, and only plain strings or lists of strings.
-- `typesense/filters` renders one labeled row of links. Each link keeps the other query params and resets paging. A row only shows when there are at least two values. To change the markup, copy the partial to `templates/typesense/filters.twig`. Its classes are `typesenseFilters`, `typesenseFilters__label` and `.count`, and the current link has `aria-current="true"`. The plugin ships no CSS.
+- `site-search/filters` renders one labeled row of links. Each link keeps the other query params and resets paging. A row only shows when there are at least two values. To change the markup, copy the partial to `templates/site-search/filters.twig`. Its classes are `typesenseFilters`, `typesenseFilters__label` and `.count`, and the current link has `aria-current="true"`. The plugin ships no CSS.
 
 ## Tests
 
 ```bash
 vendor/bin/pest --no-progress --compact
-# integration suite against a real node
+# integration suites against real servers (each skips when its env var is unset)
+# MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… also runs the shared contract on Meilisearch
 TYPESENSE_TEST_API_KEY=xyz vendor/bin/pest --no-progress --compact --testsuite=Integration
 ```
 

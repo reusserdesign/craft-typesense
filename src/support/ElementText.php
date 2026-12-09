@@ -1,6 +1,6 @@
 <?php
 
-namespace reusser\typesense\support;
+namespace reusser\search\support;
 
 use craft\base\ElementInterface;
 use craft\base\FieldInterface;

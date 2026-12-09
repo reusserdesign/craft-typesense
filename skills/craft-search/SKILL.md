@@ -1,11 +1,11 @@
 ---
 name: craft-typesense
-description: Add Typesense site search to a Craft CMS 5 site with the reusser/craft-typesense plugin. Covers local Typesense through Butler, installing the plugin, writing config/typesense.php (index, transformer, schema, ranking), replacing the search page, search-modal suggestions and listing keyword search, content-type and language filter pills, falling back to Craft search, Blitz, and production setup with a scheduled sweep. Use whenever someone wants better, faster or typo-tolerant search on a Craft site, says "add typesense", "set up typesense", "replace craft search", "search is slow or bad", wants faceted or filterable search results, or is debugging ranking, missing results, odd snippets or stale results in an existing craft-typesense setup — even if they don't name the plugin.
+description: Add Typesense site search to a Craft CMS 5 site with the reusser/craft-typesense plugin. Covers local Typesense through Butler, installing the plugin, writing config/site-search.php (index, transformer, schema, ranking), replacing the search page, search-modal suggestions and listing keyword search, content-type and language filter pills, falling back to Craft search, Blitz, and production setup with a scheduled sweep. Use whenever someone wants better, faster or typo-tolerant search on a Craft site, says "add typesense", "set up typesense", "replace craft search", "search is slow or bad", wants faceted or filterable search results, or is debugging ranking, missing results, odd snippets or stale results in an existing craft-typesense setup — even if they don't name the plugin.
 ---
 
 # Typesense on a Craft site
 
-`reusser/craft-typesense` indexes Craft elements into Typesense, keeps them in sync on save, and searches from Twig. The site owns what gets indexed, in `config/typesense.php`. The plugin handles sync, rebuilds and search. The plugin's `README.md` lists every option. This skill is the order to do things in, plus the problems we hit on the first site (umc1125).
+`reusser/craft-typesense` indexes Craft elements into Typesense, keeps them in sync on save, and searches from Twig. The site owns what gets indexed, in `config/site-search.php`. The plugin handles sync, rebuilds and search. The plugin's `README.md` lists every option. This skill is the order to do things in, plus the problems we hit on the first site (umc1125).
 
 Rendering stays server-side: Typesense returns ranked ids, then Craft loads the entries with `craft.entries.id(ids).fixedOrder()`. That keeps the site's existing cards, pagination, eager loading and Blitz caching, and the browser never sees an API key. Don't switch to client-side InstantSearch unless the project specifically asks for it.
 
@@ -40,13 +40,13 @@ TYPESENSE_INDEX_PREFIX="local_"   # different per environment if they share a cl
 
 ```bash
 composer config repositories.craft-typesense vcs git@github.com:reusserdesign/craft-typesense.git
-composer require reusser/craft-typesense
-php craft plugin/install typesense
+composer require reusser/craft-search
+php craft plugin/install site-search
 ```
 
 Prefix with `butler` if the shell hasn't picked up Butler's shims.
 
-## 4. config/typesense.php
+## 4. config/site-search.php
 
 Start from `references/config-example.php`, a working copy of umc1125's config with comments. Adapt it rather than starting from scratch. It already contains the ranking fixes below.
 
@@ -59,15 +59,15 @@ What to change per site:
 - **Folded-in text**: when a parent's document includes child entries' text (umc1125's worship sections), that loop lives in the transformer. `ElementText` skips relation fields, so it won't pick the text up on its own.
 - **`dependents`**: when saving element A changes document B (a fragment's text lives in its parent), return B so it gets re-synced. When folding in children, only include live ones from the same site. Otherwise disabled content leaks into the parent's text.
 - **`synonyms` / `pins`**: start small and base them on real queries (see Analytics). Since v1.4 editors can add them in the CP (Search rules, permission "Manage search synonyms and pins"); keep config for the ones developers own. Check a group's effect before keeping it: compare `found` with `enable_synonyms=false`. On umc1125, adding "give" and "offering" took "donate" from 63 to 1,697 results, so that group became one-way.
-- **`redirects`**: exact query => URL for searches with one obvious answer ("jobs" => /careers). Templates call `craft.typesense.redirectFor(index, q)` before searching. Editors can add them in the CP. Don't redirect ambiguous words.
-- **Typo notice**: `craft.typesense.correction(results, q)` gives the query spelled as the top hits matched it, for a "Showing results for …" line. Null when nothing was corrected.
+- **`redirects`**: exact query => URL for searches with one obvious answer ("jobs" => /careers). Templates call `craft.siteSearch.redirectFor(index, q)` before searching. Editors can add them in the CP. Don't redirect ambiguous words.
+- **Typo notice**: `craft.siteSearch.correction(results, q)` gives the query spelled as the top hits matched it, for a "Showing results for …" line. Null when nothing was corrected.
 - **`queue`**: set to `false` locally so edits show up right away, and `true` elsewhere.
 
 Then rebuild and sanity-check:
 
 ```bash
-php craft typesense/index/rebuild
-php craft typesense/index/list    # the document count should be close to the number of entries with URLs
+php craft site-search/index/rebuild
+php craft site-search/index/list    # the document count should be close to the number of entries with URLs
 ```
 
 ### Ranking settings that matter
@@ -90,9 +90,9 @@ For a language field: use the editor's value first, then `Language::detectScript
 - **Search page**: fetch up to 1,000 ranked ids with facets (`perPage` over 250 is split into chunks in one request), then `craft.entries.id(ids ?: [0]).fixedOrder()` and paginate as before. Pass `[0]` for an empty list, because an empty `id()` returns everything.
 - **Fallback**: if `typesense.error` isn't null, use the old Craft `.search()` query. Search keeps working while Typesense is down.
 - **Snippets**: use `typesense.safeHighlight(id, field)`, never `highlight()|raw`. It escapes everything and lets through only bare `<mark>` tags. `striptags('<mark>')|raw` is an XSS hole.
-- **Filter pills** (content type, language): use `craft.typesense.facetedSearch()` with `craft.typesense.requestFilters()`. Each row's counts ignore that row's own filter, so every option stays visible, in one request. Use the `typesense/filters` partial, or the site's own markup. Give each row a visible label, and make the rows look different, or people can't tell which one they're clicking.
-- **Suggestions endpoint**: `craft.typesense.search('content', q, { perPage: 5 })`, keeping its existing HTML.
-- **Analytics**: include `typesense/track` on every results page (pass `page`), and put `data-typesense-click` with `craft.typesense.clickToken()` on result links. After a few weeks, check Utilities → Typesense → No results; each row links to a new synonym or pin.
+- **Filter pills** (content type, language): use `craft.siteSearch.facetedSearch()` with `craft.siteSearch.requestFilters()`. Each row's counts ignore that row's own filter, so every option stays visible, in one request. Use the `site-search/filters` partial, or the site's own markup. Give each row a visible label, and make the rows look different, or people can't tell which one they're clicking.
+- **Suggestions endpoint**: `craft.siteSearch.search('content', q, { perPage: 5 })`, keeping its existing HTML.
+- **Analytics**: include `site-search/track` on every results page (pass `page`), and put `data-search-click` with `craft.siteSearch.clickToken()` on result links. After a few weeks, check Utilities → Site Search → No results; each row links to a new synonym or pin.
 - **Listings**: only use Typesense when there are keywords: `.search(ids is null ? keywords : null).id(ids).fixedOrder(ids is not null)`. With no keywords, the plain Craft query is cheaper and keeps its own sort order.
 
 ## 6. Tests and checks
@@ -111,11 +111,11 @@ For a language field: use the editor's value first, then `Language::detectScript
 ## 7. Production
 
 - Point `TYPESENSE_*` at the production cluster, with a different `TYPESENSE_INDEX_PREFIX` for each environment.
-- After deploying: `php craft plugin/install typesense` (or apply project config), then `php craft typesense/index/rebuild`.
+- After deploying: `php craft plugin/install site-search` (or apply project config), then `php craft site-search/index/rebuild`.
 - Make sure a queue runner is running.
-- Schedule `php craft typesense/index/sweep` every 15 minutes. No save event fires when an entry goes live or expires on its date; the sweep re-syncs just those entries. Add a weekly `php craft typesense/index/rebuild --queue` as a safety net.
-- Schedule `php craft typesense/index/check --repair` daily with failure alerts. It re-syncs anything missing or stale and exits 1 if stale documents remain.
-- Utilities → Typesense in the CP shows document, missing and stale counts, with repair and rebuild buttons.
+- Schedule `php craft site-search/index/sweep` every 15 minutes. No save event fires when an entry goes live or expires on its date; the sweep re-syncs just those entries. Add a weekly `php craft site-search/index/rebuild --queue` as a safety net.
+- Schedule `php craft site-search/index/check --repair` daily with failure alerts. It re-syncs anything missing or stale and exits 1 if stale documents remain.
+- Utilities → Site Search in the CP shows document, missing and stale counts, with repair and rebuild buttons.
 
 ## Troubleshooting
 

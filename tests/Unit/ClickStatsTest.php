@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\ClickStats;
+use reusser\search\support\ClickStats;
 
 it('adds click-through rate and average position to search counts', function () {
     $rows = ClickStats::merge(

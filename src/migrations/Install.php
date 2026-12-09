@@ -1,19 +1,34 @@
 <?php
 
-namespace reusser\typesense\migrations;
+namespace reusser\search\migrations;
 
+use Craft;
 use craft\db\Migration;
+use craft\db\Query;
+use craft\db\Table;
+use craft\helpers\Db;
+use craft\services\ProjectConfig;
+use reusser\search\Plugin;
 
 class Install extends Migration
 {
-    public const SEARCHES = '{{%typesense_searches}}';
+    public const SEARCHES = '{{%sitesearch_searches}}';
 
-    public const RULES = '{{%typesense_rules}}';
+    public const RULES = '{{%sitesearch_rules}}';
 
-    public const CLICKS = '{{%typesense_clicks}}';
+    public const CLICKS = '{{%sitesearch_clicks}}';
+
+    /** Tables from when this plugin was installed as `typesense`. */
+    private const LEGACY_TABLES = [
+        '{{%typesense_searches}}' => self::SEARCHES,
+        '{{%typesense_rules}}' => self::RULES,
+        '{{%typesense_clicks}}' => self::CLICKS,
+    ];
 
     public function safeUp(): bool
     {
+        $this->adoptLegacyInstall();
+
         $this->createSearchesTable();
         $this->createRulesTable();
         $this->createClicksTable();
@@ -28,6 +43,32 @@ class Install extends Migration
         $this->dropTableIfExists(self::SEARCHES);
 
         return true;
+    }
+
+    /**
+     * Takes over a site that had the plugin installed as `typesense`: keeps its logged searches, clicks and
+     * rules, and removes the old plugin record so Craft stops reporting it missing.
+     */
+    public function adoptLegacyInstall(): void
+    {
+        foreach (self::LEGACY_TABLES as $old => $new) {
+            if ($this->db->tableExists($old) && !$this->db->tableExists($new)) {
+                $this->renameTable($old, $new);
+            }
+        }
+
+        $legacy = Plugin::LEGACY_HANDLE;
+        if (!(new Query)->from(Table::PLUGINS)->where(['handle' => $legacy])->exists($this->db)) {
+            return;
+        }
+
+        Db::delete(Table::PLUGINS, ['handle' => $legacy], db: $this->db);
+        Db::delete(Table::MIGRATIONS, ['track' => "plugin:$legacy"], db: $this->db);
+
+        $projectConfig = Craft::$app->getProjectConfig();
+        if ($projectConfig->get(ProjectConfig::PATH_PLUGINS . '.' . $legacy, true) !== null) {
+            $projectConfig->remove(ProjectConfig::PATH_PLUGINS . '.' . $legacy, 'Replaced by the site-search plugin');
+        }
     }
 
     public function createSearchesTable(): void

@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Correction;
+use reusser\search\support\Correction;
 
 function hit(array $highlight): array
 {

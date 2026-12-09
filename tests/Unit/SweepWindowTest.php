@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\SweepWindow;
+use reusser\search\support\SweepWindow;
 
 it('looks back one hour on the first run', function () {
     expect(SweepWindow::start(null, 100_000))->toBe(100_000 - 3600);

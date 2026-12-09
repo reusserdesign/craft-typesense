@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\RequestFilters;
+use reusser\search\support\RequestFilters;
 
 it('maps query params onto facet fields', function () {
     $filters = RequestFilters::from(['section' => 'articles', 'lang' => 'ko', 'x' => 'y'], ['section' => 'section', 'lang' => 'language'], ['section', 'language']);

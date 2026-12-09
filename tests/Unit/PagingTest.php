@@ -1,6 +1,6 @@
 <?php
 
-use reusser\typesense\support\Paging;
+use reusser\search\support\Paging;
 
 it('leaves searches of up to 250 alone', function () {
     $params = ['q' => 'x', 'page' => 2, 'per_page' => 250];

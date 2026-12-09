@@ -1,9 +1,9 @@
 <?php
 
-namespace reusser\typesense\jobs;
+namespace reusser\search\jobs;
 
 use craft\queue\BaseJob;
-use reusser\typesense\Plugin;
+use reusser\search\Plugin;
 
 class SyncElement extends BaseJob
 {

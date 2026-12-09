@@ -1,14 +1,14 @@
 <?php
 
-namespace reusser\typesense\controllers;
+namespace reusser\search\controllers;
 
 use Craft;
 use craft\elements\Entry;
 use craft\helpers\Cp;
 use craft\web\Controller;
-use reusser\typesense\models\IndexDefinition;
-use reusser\typesense\Plugin;
-use reusser\typesense\support\RuleRows;
+use reusser\search\models\IndexDefinition;
+use reusser\search\Plugin;
+use reusser\search\support\RuleRows;
 use Throwable;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
@@ -37,7 +37,7 @@ class RulesController extends Controller
         $store = Plugin::getInstance()->ruleStore;
         $query = trim((string) $this->request->getQueryParam('q'));
 
-        return $this->renderTemplate('typesense/_rules/index', [
+        return $this->renderTemplate('site-search/_rules/index', [
             'query' => $query,
             'siteParam' => $this->request->getQueryParam('site'),
             'test' => $query !== '' ? $this->_test($def, $query) : null,
@@ -45,6 +45,7 @@ class RulesController extends Controller
             'indexes' => $indexes,
             'synonyms' => $store->all($def->handle, 'synonym'),
             'pins' => $store->all($def->handle, 'pin'),
+            'pinsSupported' => Plugin::getInstance()->indexer->engine()->capabilities()->pins,
             'redirects' => $store->all($def->handle, 'redirect'),
             'configRedirects' => $def->redirects,
             'configSynonyms' => $def->synonyms,
@@ -74,7 +75,7 @@ class RulesController extends Controller
             throw new NotFoundHttpException('Rule not found.');
         }
 
-        return $this->renderTemplate('typesense/_rules/edit', [
+        return $this->renderTemplate('site-search/_rules/edit', [
             'def' => $def,
             'rule' => $rule,
             'errors' => $rule['errors'] ?? [],
@@ -159,7 +160,7 @@ class RulesController extends Controller
             $this->setFailFlash($message . ' ' . Craft::t('app', 'Typesense couldn’t be reached, so it applies after the next rebuild.'));
         }
 
-        return $this->redirect('typesense/' . $def->handle);
+        return $this->redirect('site-search/' . $def->handle);
     }
 
     private function _index(string $handle): IndexDefinition
