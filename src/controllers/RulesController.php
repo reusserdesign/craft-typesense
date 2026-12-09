@@ -45,6 +45,7 @@ class RulesController extends Controller
             'indexes' => $indexes,
             'synonyms' => $store->all($def->handle, 'synonym'),
             'pins' => $store->all($def->handle, 'pin'),
+            'pinsSupported' => Plugin::getInstance()->indexer->engine()->capabilities()->pins,
             'redirects' => $store->all($def->handle, 'redirect'),
             'configRedirects' => $def->redirects,
             'configSynonyms' => $def->synonyms,

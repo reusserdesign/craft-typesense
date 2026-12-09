@@ -1,6 +1,7 @@
 <?php
 
 use reusser\typesense\engines\Engines;
+use reusser\typesense\engines\meilisearch\MeilisearchEngine;
 use reusser\typesense\engines\typesense\TypesenseEngine;
 use reusser\typesense\models\Settings;
 use reusser\typesense\tests\Support\InMemoryEngine;
@@ -10,11 +11,12 @@ it('defaults to Typesense', function () {
 });
 
 it('reads the engine from settings', function () {
-    expect((new Settings(['engine' => 'Memory']))->engineHandle())->toBe('memory');
+    expect((new Settings(['engine' => 'Meilisearch']))->engineHandle())->toBe('meilisearch');
 });
 
 it('builds the built-in engines', function () {
-    expect(Engines::make('typesense', new Settings(['apiKey' => 'x']), Engines::defaults()))->toBeInstanceOf(TypesenseEngine::class);
+    expect(Engines::make('typesense', new Settings(['apiKey' => 'x']), Engines::defaults()))->toBeInstanceOf(TypesenseEngine::class)
+        ->and(Engines::make('meilisearch', new Settings(['meilisearchUrl' => 'http://localhost:7700']), Engines::defaults()))->toBeInstanceOf(MeilisearchEngine::class);
 });
 
 it('builds a registered engine', function () {

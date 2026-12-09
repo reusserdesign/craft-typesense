@@ -88,6 +88,9 @@
     <hr>
     <h2>Pins</h2>
     <p class="light">For an exact search, show chosen entries first, in order, or hide entries from the results.</p>
+    {% if not (pinsSupported ?? true) %}
+        <p class="warning">The current search engine doesn’t support pins. They’re saved but have no effect.</p>
+    {% endif %}
     {% if pins is empty and configPins is empty %}
         <p>No pins yet.</p>
     {% else %}

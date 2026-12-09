@@ -4,6 +4,7 @@ namespace reusser\typesense\engines;
 
 use Closure;
 use InvalidArgumentException;
+use reusser\typesense\engines\meilisearch\MeilisearchEngine;
 use reusser\typesense\engines\typesense\TypesenseEngine;
 use reusser\typesense\models\Settings;
 
@@ -19,6 +20,7 @@ final class Engines
     {
         return [
             EngineInterface::TYPESENSE => fn (Settings $s) => TypesenseEngine::create($s->connection()),
+            EngineInterface::MEILISEARCH => fn (Settings $s) => MeilisearchEngine::create($s->meilisearchConnection()),
         ];
     }
 

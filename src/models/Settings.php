@@ -10,8 +10,12 @@ use craft\helpers\App;
  */
 class Settings extends Model
 {
-    /** Search engine handle: `typesense` (default) or one added by Plugin::EVENT_REGISTER_ENGINES. */
+    /** Search engine handle: `typesense` (default), `meilisearch`, or one added by Plugin::EVENT_REGISTER_ENGINES. */
     public string $engine = '$SEARCH_ENGINE';
+
+    public string $meilisearchUrl = '$MEILISEARCH_URL';
+
+    public string $meilisearchApiKey = '$MEILISEARCH_API_KEY';
 
     public string $host = '$TYPESENSE_HOST';
 
@@ -65,6 +69,21 @@ class Settings extends Model
         $engine = App::parseEnv($this->engine);
 
         return is_string($engine) && $engine !== '' && !str_starts_with($engine, '$') ? strtolower($engine) : 'typesense';
+    }
+
+    /**
+     * @return array{url: string, apiKey: string, timeout: int, writeTimeout: int}
+     */
+    public function meilisearchConnection(): array
+    {
+        $key = (string) App::parseEnv($this->meilisearchApiKey);
+
+        return [
+            'url' => (string) App::parseEnv($this->meilisearchUrl) ?: 'http://localhost:7700',
+            'apiKey' => str_starts_with($key, '$') ? '' : $key,
+            'timeout' => $this->timeout,
+            'writeTimeout' => $this->writeTimeout,
+        ];
     }
 
     public function prefix(): string
