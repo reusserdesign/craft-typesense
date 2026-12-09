@@ -10,12 +10,28 @@ use craft\helpers\App;
  */
 class Settings extends Model
 {
-    /** Search engine handle: `typesense` (default), `meilisearch`, or one added by Plugin::EVENT_REGISTER_ENGINES. */
+    /** Search engine handle: `typesense` (default), `meilisearch`, `opensearch`, `elasticsearch`, or one added by Plugin::EVENT_REGISTER_ENGINES. */
     public string $engine = '$SEARCH_ENGINE';
 
     public string $meilisearchUrl = '$MEILISEARCH_URL';
 
     public string $meilisearchApiKey = '$MEILISEARCH_API_KEY';
+
+    public string $opensearchUrl = '$OPENSEARCH_URL';
+
+    public string $opensearchUsername = '$OPENSEARCH_USERNAME';
+
+    public string $opensearchPassword = '$OPENSEARCH_PASSWORD';
+
+    public string $opensearchApiKey = '$OPENSEARCH_API_KEY';
+
+    public string $elasticsearchUrl = '$ELASTICSEARCH_URL';
+
+    public string $elasticsearchUsername = '$ELASTICSEARCH_USERNAME';
+
+    public string $elasticsearchPassword = '$ELASTICSEARCH_PASSWORD';
+
+    public string $elasticsearchApiKey = '$ELASTICSEARCH_API_KEY';
 
     public string $host = '$TYPESENSE_HOST';
 
@@ -86,11 +102,38 @@ class Settings extends Model
         ];
     }
 
+
+    /**
+     * @param  'opensearch'|'elasticsearch'  $engine
+     * @return array{url: string, username: string, password: string, apiKey: string, timeout: int, writeTimeout: int}
+     */
+    public function clusterConnection(string $engine): array
+    {
+        return [
+            'url' => $this->_env($this->{$engine . 'Url'}) ?: 'http://localhost:9200',
+            'username' => $this->_env($this->{$engine . 'Username'}),
+            'password' => $this->_env($this->{$engine . 'Password'}),
+            'apiKey' => $this->_env($this->{$engine . 'ApiKey'}),
+            'timeout' => $this->timeout,
+            'writeTimeout' => $this->writeTimeout,
+        ];
+    }
+
     public function prefix(): string
     {
         $prefix = App::parseEnv($this->indexPrefix);
 
         return is_string($prefix) && !str_starts_with($prefix, '$') ? $prefix : '';
+    }
+
+    /**
+     * An env var's value, or '' when it isn't set.
+     */
+    private function _env(string $value): string
+    {
+        $parsed = (string) App::parseEnv($value);
+
+        return str_starts_with($parsed, '$') ? '' : $parsed;
     }
 
     /**
