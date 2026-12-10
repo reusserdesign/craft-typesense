@@ -5,14 +5,13 @@
     <p><span class="status green"></span>Connected to <strong>{{ engine }}</strong>.</p>
     {% if rows is not empty %}
         <table class="data fullwidth">
-            <thead><tr><th>Index</th><th>Status</th><th>Documents</th><th></th></tr></thead>
+            <thead><tr><th>Index</th><th>Status</th><th>Documents</th></tr></thead>
             <tbody>
                 {% for row in rows %}
                     <tr>
                         <th><code>{{ row.handle }}</code></th>
                         <td class="nowrap">{{ m.state(row) }}</td>
                         <td>{{ row.docs is not null ? row.docs|number_format : '—' }}</td>
-                        <td class="thin nowrap">{{ m.indexButtons(row) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
