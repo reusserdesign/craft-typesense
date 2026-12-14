@@ -1,6 +1,6 @@
 {
   "name": "reusser/craft-search",
-  "description": "Index, sync and search Craft CMS elements with Typesense or Meilisearch.",
+  "description": "Index, sync and search Craft CMS elements with Typesense, Meilisearch, OpenSearch or Elasticsearch.",
   "type": "craft-plugin",
   "license": "MIT",
   "authors": [
