@@ -39,6 +39,8 @@ it('validates rows', function (array $row, array $errorKeys) {
     'hide only' => [['type' => 'pin', 'query' => 'x', 'pinIds' => [], 'hideIds' => [1]], []],
     'no query' => [['type' => 'pin', 'query' => ' ', 'pinIds' => [1], 'hideIds' => []], ['query']],
     'nothing' => [['type' => 'pin', 'query' => 'x', 'pinIds' => [], 'hideIds' => []], ['pinIds']],
+    'ok suggest' => [['type' => 'suggest', 'query' => 'Advent'], []],
+    'empty suggest' => [['type' => 'suggest', 'query' => ' '], ['query']],
     'bad type' => [['type' => 'nope'], ['type']],
 ]);
 
@@ -83,4 +85,16 @@ it('finds the redirect for a query regardless of case and spacing', function () 
 
     expect(RuleRows::redirectFor($rules, '  JOBS '))->toBe('/careers')
         ->and(RuleRows::redirectFor($rules, 'jobs near me'))->toBeNull();
+});
+
+it('lists suggested searches and keeps them out of engine config', function () {
+    $rows = [
+        ['type' => 'suggest', 'query' => ' Advent  study ', 'words' => []],
+        ['type' => 'synonym', 'query' => null, 'words' => ['a', 'b']],
+        ['type' => 'suggest', 'query' => 'advent study', 'words' => []],
+        ['type' => 'suggest', 'query' => 'Lectionary', 'words' => []],
+    ];
+
+    expect(RuleRows::suggested($rows))->toBe(['Advent study', 'Lectionary'])
+        ->and(RuleRows::toConfig($rows))->toBe(['synonyms' => [['a', 'b']], 'pins' => [], 'redirects' => []]);
 });

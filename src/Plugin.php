@@ -191,7 +191,7 @@ class Plugin extends BasePlugin
             UrlManager::class,
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             function (RegisterUrlRulesEvent $event) {
-                $slugs = '<slug:promoted|similar-words|redirects>';
+                $slugs = '<slug:promoted|similar-words|redirects|suggested-searches>';
                 $event->rules['site-search'] = 'site-search/cp/overview';
                 $event->rules['site-search/terms'] = 'site-search/cp/terms';
                 $event->rules['site-search/indexes'] = 'site-search/cp/indexes';

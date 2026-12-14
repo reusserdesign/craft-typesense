@@ -7,12 +7,13 @@ namespace reusser\search\support;
  */
 final class RuleTypes
 {
-    public const TYPES = ['pin', 'synonym', 'redirect'];
+    public const TYPES = ['pin', 'synonym', 'redirect', 'suggest'];
 
     private const META = [
         'pin' => ['slug' => 'promoted', 'label' => 'Promoted results', 'singular' => 'promoted result'],
         'synonym' => ['slug' => 'similar-words', 'label' => 'Similar words', 'singular' => 'similar words'],
         'redirect' => ['slug' => 'redirects', 'label' => 'Redirects', 'singular' => 'redirect'],
+        'suggest' => ['slug' => 'suggested-searches', 'label' => 'Suggested searches', 'singular' => 'suggested search'],
     ];
 
     public static function fromSlug(string $slug): ?string
