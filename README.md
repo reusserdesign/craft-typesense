@@ -1,6 +1,6 @@
 # Site Search for Craft CMS
 
-Index Craft elements into [Typesense](https://typesense.org) or [Meilisearch](https://www.meilisearch.com), keep them in sync on save, and search them from Twig.
+Index Craft elements into [Typesense](https://typesense.org), [Meilisearch](https://www.meilisearch.com), [OpenSearch](https://opensearch.org) or [Elasticsearch](https://www.elastic.co/elasticsearch), keep them in sync on save, and search them from Twig.
 Config-driven: each site declares its indexes in `config/site-search.php`.
 
 - Zero-downtime rebuilds (new collection → alias swap → old collection dropped)
