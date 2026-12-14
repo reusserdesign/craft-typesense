@@ -4,7 +4,7 @@ use reusser\search\support\CpNav;
 
 it('shows every page to someone who can manage search', function () {
     expect(array_keys(CpNav::items(canRules: true, canManage: true, analytics: true)))
-        ->toBe(['overview', 'terms', 'promoted', 'similar-words', 'redirects', 'test', 'indexes', 'settings']);
+        ->toBe(['overview', 'terms', 'promoted', 'similar-words', 'redirects', 'suggested-searches', 'test', 'indexes', 'settings']);
 });
 
 it('hides search terms when analytics is off', function () {
@@ -13,7 +13,7 @@ it('hides search terms when analytics is off', function () {
 
 it('shows only rule pages to editors', function () {
     expect(array_keys(CpNav::items(canRules: true, canManage: false, analytics: true)))
-        ->toBe(['promoted', 'similar-words', 'redirects', 'test'])
+        ->toBe(['promoted', 'similar-words', 'redirects', 'suggested-searches', 'test'])
         ->and(CpNav::landing(canRules: true, canManage: false))->toBe('site-search/promoted');
 });
 

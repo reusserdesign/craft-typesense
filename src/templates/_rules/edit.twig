@@ -6,6 +6,7 @@
     pin: { list: 'Promoted results', one: 'promoted result', intro: 'Pick pages to show first for one exact search. Other results follow as normal.' },
     synonym: { list: 'Similar words', one: 'similar words', intro: 'List words that mean the same thing. A search for any of them finds pages that use the others.' },
     redirect: { list: 'Redirects', one: 'redirect', intro: 'Send one exact search straight to a page instead of showing results.' },
+    suggest: { list: 'Suggested searches', one: 'suggested search', intro: 'A search to offer people, shown after the popular searches that find something.' },
 }[rule.type] %}
 {% set title = (rule.id ?? false ? 'Edit ' : 'New ') ~ labels.one %}
 {% set crumbs = [
@@ -25,7 +26,17 @@
     {{ hiddenInput('type', rule.type) }}
     {% if rule.id ?? false %}{{ hiddenInput('id', rule.id) }}{% endif %}
 
-    {% if rule.type == 'redirect' %}
+    {% if rule.type == 'suggest' %}
+        {{ forms.textField({
+            label: 'Search to suggest',
+            instructions: 'Word it the way people would type it, e.g. Advent or small group study.',
+            name: 'query',
+            value: rule.query,
+            errors: errors.query ?? null,
+            required: true,
+            autofocus: true,
+        }) }}
+    {% elseif rule.type == 'redirect' %}
         {{ forms.textField({
             label: 'When someone searches for',
             instructions: 'The exact search term. Capital letters don’t matter.',

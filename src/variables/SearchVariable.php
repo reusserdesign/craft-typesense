@@ -103,6 +103,8 @@ class SearchVariable
     public function popularSearches(string $index, int $limit = 4, array $fallback = [], int $days = 30): array
     {
         $plugin = Plugin::getInstance();
+        // Editors' suggested searches come before the template's own fallback
+        $fallback = array_merge(RuleRows::suggested($plugin->ruleStore->all($index, 'suggest')), $fallback);
         if (!$plugin->getSettings()->analytics) {
             return PopularSearches::pick([], $limit, $fallback);
         }

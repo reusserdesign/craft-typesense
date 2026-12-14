@@ -18,5 +18,12 @@ it('has plain labels for each type', function () {
 });
 
 it('lists types in nav order', function () {
-    expect(RuleTypes::TYPES)->toBe(['pin', 'synonym', 'redirect']);
+    expect(RuleTypes::TYPES)->toBe(['pin', 'synonym', 'redirect', 'suggest']);
+});
+
+it('has a suggested searches type', function () {
+    expect(RuleTypes::fromSlug('suggested-searches'))->toBe('suggest')
+        ->and(RuleTypes::slug('suggest'))->toBe('suggested-searches')
+        ->and(RuleTypes::label('suggest'))->toBe('Suggested searches')
+        ->and(RuleTypes::singular('suggest'))->toBe('suggested search');
 });

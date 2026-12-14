@@ -55,6 +55,25 @@ final class RuleRows
     }
 
     /**
+     * Searches editors suggest when there's too little search data, in list order, without case duplicates.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return string[]
+     */
+    public static function suggested(array $rows): array
+    {
+        $terms = [];
+        foreach ($rows as $row) {
+            $query = trim((string) preg_replace('/\s+/u', ' ', (string) ($row['query'] ?? '')));
+            if (($row['type'] ?? null) === 'suggest' && $query !== '') {
+                $terms[mb_strtolower($query)] ??= $query;
+            }
+        }
+
+        return array_values($terms);
+    }
+
+    /**
      * Config rules plus CP rules. A CP pin or redirect replaces a config one for the same query.
      *
      * @param  array{synonyms?: array<int|string, string[]>, pins?: array<int|string, mixed>, redirects?: array<string, string>}  $config
@@ -192,6 +211,10 @@ final class RuleRows
             }
 
             return $errors;
+        }
+
+        if ($type === 'suggest') {
+            return $query === '' ? ['query' => 'Enter the search to suggest.'] : [];
         }
 
         return ['type' => 'Unknown rule type.'];

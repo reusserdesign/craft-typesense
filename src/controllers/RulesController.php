@@ -36,7 +36,8 @@ class RulesController extends Controller
         $config = match ($type) {
             'pin' => $def->pins,
             'synonym' => $def->synonyms,
-            default => $def->redirects,
+            'redirect' => $def->redirects,
+            default => [],
         };
 
         return $this->renderTemplate('site-search/_cp/rules/list', [
@@ -165,6 +166,20 @@ class RulesController extends Controller
 
     private function _pushed(IndexDefinition $def, string $message, ?string $type = null): Response
     {
+        // Suggestions are read straight from the database, so there's nothing to push
+        if ($type === 'suggest') {
+            $this->setSuccessFlash($message);
+        } else {
+            $this->_syncRules($def, $message);
+        }
+
+        $url = 'site-search/' . RuleTypes::slug($type ?? 'pin');
+
+        return $this->redirect(count(Plugin::getInstance()->indexes->all()) > 1 ? UrlHelper::cpUrl($url, ['index' => $def->handle]) : $url);
+    }
+
+    private function _syncRules(IndexDefinition $def, string $message): void
+    {
         try {
             Plugin::getInstance()->sync->syncRules($def);
             $this->setSuccessFlash($message);
@@ -172,10 +187,6 @@ class RulesController extends Controller
             Craft::warning('Search rule sync failed: ' . $e->getMessage(), __METHOD__);
             $this->setFailFlash($message . ' ' . Craft::t('app', 'The search engine couldn’t be reached, so it applies after the next rebuild.'));
         }
-
-        $url = 'site-search/' . RuleTypes::slug($type ?? 'pin');
-
-        return $this->redirect(count(Plugin::getInstance()->indexes->all()) > 1 ? UrlHelper::cpUrl($url, ['index' => $def->handle]) : $url);
     }
 
     /**

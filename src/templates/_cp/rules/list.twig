@@ -25,6 +25,14 @@
         emptyHeading: 'No redirects yet',
         emptyText: 'Everyone who searches “give” wants the donate page? Send them straight there.',
     },
+    suggest: {
+        title: 'Suggested searches',
+        intro: 'Searches offered in the search box and when a search finds nothing. Popular searches that find something come first; these fill the rest.',
+        term: '',
+        new: 'New suggested search',
+        emptyHeading: 'No suggested searches yet',
+        emptyText: 'Want “Advent” offered in the search box before many people have searched? Add it here.',
+    },
 }[type] %}
 {% set title = copy.title %}
 {% set selectedSubnavItem = slug %}
@@ -51,6 +59,7 @@
                     {% switch type %}
                         {% case 'pin' %}<th>When someone searches for</th><th>Shown first</th><th>Hidden</th>
                         {% case 'synonym' %}<th>Words</th><th>Works</th>
+                        {% case 'suggest' %}<th>Search</th>
                         {% default %}<th>When someone searches for</th><th>Go to</th>
                     {% endswitch %}
                     <th></th>
@@ -68,6 +77,8 @@
                             {% case 'synonym' %}
                                 <th><a href="{{ editUrl }}">{{ row.words|join(', ') }}</a></th>
                                 <td>{{ row.query ? 'Only when searching for “' ~ row.query ~ '”' : 'Both ways' }}</td>
+                            {% case 'suggest' %}
+                                <th><a href="{{ editUrl }}">{{ row.query }}</a></th>
                             {% default %}
                                 <th><a href="{{ editUrl }}">{{ row.query }}</a></th>
                                 <td><code>{{ row.words|first }}</code></td>

@@ -8,7 +8,7 @@ Config-driven: each site declares its indexes in `config/site-search.php`.
 - Drafts, revisions and propagating saves are ignored; elements that stop matching the criteria (disabled, expired, moved section) are removed
 - `craft.siteSearch.search()` returns hydrated elements in relevance order, ids, highlights, facets and paging
 - Search failures are logged and return an empty result with `error` set, so templates can fall back to Craft search
-- **Site Search** CP section in plain language for editors: Overview, Search terms (7/30/90 days), Promoted results (pins), Similar words (synonyms), Redirects, Test a search, Indexes and read-only Settings
+- **Site Search** CP section in plain language for editors: Overview, Search terms (7/30/90 days), Promoted results (pins), Similar words (synonyms), Redirects, Suggested searches, Test a search, Indexes and read-only Settings
 
 ## Upgrading from craft-typesense
 
@@ -224,7 +224,7 @@ It reads the hits' highlights, so it needs the query fields highlighted (the def
 
 ### Editing in the control panel
 
-Editors can manage synonyms and pins under **Site Search → Promoted results / Similar words / Redirects** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission; the other Site Search pages need the Site Search utility permission. Each save pushes the rules to the search engine right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "Found nothing" view under Site Search → Search terms links straight to a new synonym or pin for each query. **Test a search** shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
+Editors can manage synonyms and pins under **Site Search → Promoted results / Similar words / Redirects / Suggested searches** in the CP nav, without a deploy. Give their user group the "Manage search synonyms and pins" permission; the other Site Search pages need the Site Search utility permission. Each save pushes the rules to the search engine right away. CP rules are stored in the database (content, so they work on production with `allowAdminChanges` off) and are added to the config rules; a CP pin replaces a config pin for the same query. The "Found nothing" view under Site Search → Search terms links straight to a new synonym or pin for each query. **Test a search** shows the live top 20 for any query on the selected site, with the synonyms and pin it sets off.
 
 Works with Typesense 29 and 30. On 29 rules are per-collection synonyms and overrides. On 30, where those were replaced, each collection gets its own synonym set and curation set (`<collection>_synonyms`, `<collection>_curations`), created and dropped with it. After upgrading a server to 30, run `typesense/index/rules` (or a rebuild) to recreate the plugin's rules in sets; collections built earlier get their sets linked automatically.
 
@@ -259,7 +259,7 @@ The position counts from 1 across pages: `pageInfo.first + loop.index0` with `{%
 
 The search is logged on page 1 only; clicks on any page. It posts the query and result count from the browser, so pages Blitz serves from cache still count. Site Search → Search terms lists, over 7, 30 or 90 days: the most searched queries with their click-through rate and average clicked position; searches with no results; and searches that found results nobody clicked, which usually means the results are wrong. Each row links to the search tester and to a new synonym or pin. Only the lowercased query text is stored, nothing about the visitor. Settings: `analytics` (default `true`) and `analyticsRetentionDays` (default 90, pruned by garbage collection). The beacon sends a token signed with Craft's security key, so it can only log the query and count the server actually rendered. Click tokens are signed per link, so a click can only be logged for an entry that search really returned, at its position. Someone can still replay a token to inflate a real query's numbers, so treat them as a guide.
 
-For "Try searching for" links, `craft.siteSearch.popularSearches('content', 4, ['Fallback', 'Terms'])` returns the current site's most searched queries over 30 days, topped up from the fallback list. They show to every visitor, so only vetted ones: searched on at least 3 different days (a burst of replayed beacons doesn't count), found something, 3–40 characters, nothing that looks like an email, link, domain or phone number, and every word appears in an indexed title. Cached for an hour.
+For "Try searching for" links, `craft.siteSearch.popularSearches('content', 4, ['Fallback', 'Terms'])` returns the current site's most searched queries over 30 days, topped up first from editors' **Suggested searches** (CP, stored in the database, not cached) and then from the fallback list. They show to every visitor, so only vetted ones: searched on at least 3 different days (a burst of replayed beacons doesn't count), found something, 3–40 characters, nothing that looks like an email, link, domain or phone number, and every word appears in an indexed title. Cached for an hour.
 
 ## Console
 
