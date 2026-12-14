@@ -117,3 +117,13 @@ it('keeps default TLS verification without a CA', function () {
     expect(OpenSearchEngine::clientOptions(['url' => 'https://es:9200', 'caCert' => '']))->not->toHaveKey('verify')
         ->and(OpenSearchEngine::clientOptions(['url' => 'https://es:9200']))->not->toHaveKey('verify');
 });
+
+it('names the engine it was built as in errors', function (string $handle, string $prefix) {
+    $stack = HandlerStack::create(new MockHandler([oJson(400, ['error' => ['reason' => 'bad request']])]));
+    $engine = new OpenSearchEngine(new Client(['handler' => $stack, 'base_uri' => 'http://os/']), $handle);
+
+    expect(fn () => $engine->dropIndex('x'))->toThrow(RuntimeException::class, $prefix . ': bad request');
+})->with([
+    ['opensearch', 'OpenSearch'],
+    ['elasticsearch', 'Elasticsearch'],
+]);
