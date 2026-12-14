@@ -270,7 +270,7 @@ class OpenSearchEngine implements EngineInterface
             $decoded = $response ? json_decode((string) $response->getBody(), true) : null;
             $reason = is_array($decoded) ? ($decoded['error']['root_cause'][0]['reason'] ?? $decoded['error']['reason'] ?? null) : null;
 
-            throw new RuntimeException('OpenSearch: ' . ($reason ?? $e->getMessage()), 0, $e);
+            throw new RuntimeException(($this->handle === self::ELASTICSEARCH ? 'Elasticsearch: ' : 'OpenSearch: ') . ($reason ?? $e->getMessage()), 0, $e);
         }
 
         $decoded = json_decode((string) $response->getBody(), true);
