@@ -25,6 +25,9 @@ class Settings extends Model
 
     public string $opensearchApiKey = '$OPENSEARCH_API_KEY';
 
+    /** CA bundle path, for a cluster on a self-signed certificate. */
+    public string $opensearchCaCert = '$OPENSEARCH_CA_CERT';
+
     public string $elasticsearchUrl = '$ELASTICSEARCH_URL';
 
     public string $elasticsearchUsername = '$ELASTICSEARCH_USERNAME';
@@ -32,6 +35,9 @@ class Settings extends Model
     public string $elasticsearchPassword = '$ELASTICSEARCH_PASSWORD';
 
     public string $elasticsearchApiKey = '$ELASTICSEARCH_API_KEY';
+
+    /** CA bundle path, for a cluster on a self-signed certificate. */
+    public string $elasticsearchCaCert = '$ELASTICSEARCH_CA_CERT';
 
     public string $host = '$TYPESENSE_HOST';
 
@@ -105,7 +111,7 @@ class Settings extends Model
 
     /**
      * @param  'opensearch'|'elasticsearch'  $engine
-     * @return array{url: string, username: string, password: string, apiKey: string, timeout: int, writeTimeout: int}
+     * @return array{url: string, username: string, password: string, apiKey: string, caCert: string, timeout: int, writeTimeout: int}
      */
     public function clusterConnection(string $engine): array
     {
@@ -114,6 +120,7 @@ class Settings extends Model
             'username' => $this->_env($this->{$engine . 'Username'}),
             'password' => $this->_env($this->{$engine . 'Password'}),
             'apiKey' => $this->_env($this->{$engine . 'ApiKey'}),
+            'caCert' => $this->_env($this->{$engine . 'CaCert'}),
             'timeout' => $this->timeout,
             'writeTimeout' => $this->writeTimeout,
         ];

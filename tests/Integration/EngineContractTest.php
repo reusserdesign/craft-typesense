@@ -11,7 +11,7 @@ use reusser\search\services\Indexer;
 
 /**
  * The same behavior from every engine. Each runs only when its server is configured:
- *   TYPESENSE_TEST_API_KEY=xyz MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… OPENSEARCH_TEST_URL=http://localhost:9200 vendor/bin/pest --testsuite=Integration
+ *   TYPESENSE_TEST_API_KEY=xyz MEILISEARCH_TEST_URL=http://localhost:7700 MEILISEARCH_TEST_KEY=… OPENSEARCH_TEST_URL=http://localhost:9200 [OPENSEARCH_TEST_CA_CERT=/path/http_ca.crt] vendor/bin/pest --testsuite=Integration
  */
 function contractEngine(string $handle): EngineInterface
 {
@@ -35,7 +35,7 @@ function contractEngine(string $handle): EngineInterface
             test()->markTestSkipped('OPENSEARCH_TEST_URL not set');
         }
 
-        return OpenSearchEngine::create(['url' => $url, 'username' => (string) getenv('OPENSEARCH_TEST_USERNAME'), 'password' => (string) getenv('OPENSEARCH_TEST_PASSWORD')]);
+        return OpenSearchEngine::create(['url' => $url, 'username' => (string) getenv('OPENSEARCH_TEST_USERNAME'), 'password' => (string) getenv('OPENSEARCH_TEST_PASSWORD'), 'caCert' => (string) getenv('OPENSEARCH_TEST_CA_CERT')]);
     }
 
     $url = getenv('MEILISEARCH_TEST_URL');
