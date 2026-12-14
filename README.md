@@ -118,8 +118,8 @@ Typesense is the default. Pick another with `SEARCH_ENGINE` and rebuild (`php cr
 | --- | --- |
 | `typesense` | `TYPESENSE_HOST`, `TYPESENSE_PORT`, `TYPESENSE_PROTOCOL`, `TYPESENSE_API_KEY` |
 | `meilisearch` | `MEILISEARCH_URL`, `MEILISEARCH_API_KEY` |
-| `opensearch` | `OPENSEARCH_URL`, and `OPENSEARCH_USERNAME` + `OPENSEARCH_PASSWORD` or `OPENSEARCH_API_KEY` |
-| `elasticsearch` (7+) | `ELASTICSEARCH_URL`, and `ELASTICSEARCH_USERNAME` + `ELASTICSEARCH_PASSWORD` or `ELASTICSEARCH_API_KEY` |
+| `opensearch` | `OPENSEARCH_URL`, and `OPENSEARCH_USERNAME` + `OPENSEARCH_PASSWORD` or `OPENSEARCH_API_KEY`; optional `OPENSEARCH_CA_CERT` |
+| `elasticsearch` (7+) | `ELASTICSEARCH_URL`, and `ELASTICSEARCH_USERNAME` + `ELASTICSEARCH_PASSWORD` or `ELASTICSEARCH_API_KEY`; optional `ELASTICSEARCH_CA_CERT` |
 
 Index config, filters, facets, highlights, the typo notice and the Twig API are the same on all of them. What differs:
 
@@ -135,6 +135,7 @@ Unsupported features are skipped, not errors. The rules page says when pins have
 Notes:
 - **Meilisearch** has no aliases: the alias is a real index, and a rebuild swaps the new index into it.
 - **OpenSearch/Elasticsearch** keep synonyms and pins in the index mapping's `_meta` and apply them at query time, so editing them never needs a reindex. `filters.raw` is a query DSL clause as JSON.
+- **Self-signed certificates:** self-hosted Elasticsearch 8 serves HTTPS with its own CA by default, which fails with `cURL error 60`. Point `ELASTICSEARCH_CA_CERT` (or `OPENSEARCH_CA_CERT`) at the CA file, e.g. `config/certs/http_ca.crt` copied out of the cluster. Not needed for Elastic Cloud or a publicly trusted certificate.
 - Pages over 100 results skip highlights on Meilisearch and OpenSearch unless you pass `snippets`.
 
 `params` and `filters.raw` go straight to the engine. Flat `params` are Typesense params; key them by engine

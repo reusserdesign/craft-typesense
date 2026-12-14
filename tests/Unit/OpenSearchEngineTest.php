@@ -107,3 +107,13 @@ it('counts documents per index', function () {
 
     expect($engine->documentCounts())->toBe(['a' => 3, 'b' => 0]);
 });
+
+it('verifies TLS against a custom CA when one is given', function () {
+    expect(OpenSearchEngine::clientOptions(['url' => 'https://es:9200', 'caCert' => '/certs/http_ca.crt'])['verify'])
+        ->toBe('/certs/http_ca.crt');
+});
+
+it('keeps default TLS verification without a CA', function () {
+    expect(OpenSearchEngine::clientOptions(['url' => 'https://es:9200', 'caCert' => '']))->not->toHaveKey('verify')
+        ->and(OpenSearchEngine::clientOptions(['url' => 'https://es:9200']))->not->toHaveKey('verify');
+});

@@ -32,9 +32,21 @@ class OpenSearchEngine implements EngineInterface
     ) {}
 
     /**
-     * @param  array{url: string, username?: string, password?: string, apiKey?: string, timeout?: int, writeTimeout?: int}  $config
+     * @param  array{url: string, username?: string, password?: string, apiKey?: string, caCert?: string, timeout?: int, writeTimeout?: int}  $config
      */
     public static function create(array $config, string $handle = self::OPENSEARCH): self
+    {
+        return new self(new Client(self::clientOptions($config)), $handle);
+    }
+
+    /**
+     * Guzzle options for a cluster. `caCert` is a CA bundle path for clusters on a self-signed certificate,
+     * like a self-hosted Elasticsearch 8 out of the box.
+     *
+     * @param  array{url: string, username?: string, password?: string, apiKey?: string, caCert?: string, timeout?: int, writeTimeout?: int}  $config
+     * @return array<string, mixed>
+     */
+    public static function clientOptions(array $config): array
     {
         $options = [
             'base_uri' => rtrim($config['url'], '/') . '/',
@@ -46,8 +58,11 @@ class OpenSearchEngine implements EngineInterface
         } elseif (!empty($config['username'])) {
             $options['auth'] = [$config['username'], (string) ($config['password'] ?? '')];
         }
+        if (!empty($config['caCert'])) {
+            $options['verify'] = $config['caCert'];
+        }
 
-        return new self(new Client($options), $handle);
+        return $options;
     }
 
     public function handle(): string
